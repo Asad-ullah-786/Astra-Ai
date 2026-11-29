@@ -367,6 +367,7 @@ export function AstraProvider({ children }: { children: ReactNode }) {
           const result = deviceIntent.action === "launch_app"
             ? await launchLocalApplication(deviceIntent.application)
             : await openLocalUrl(deviceIntent.url);
+          options?.onToken?.(result.message);
           const assistantMessage: ChatMessage = {
             id: `device-assistant-${Date.now()}`,
             role: "assistant",

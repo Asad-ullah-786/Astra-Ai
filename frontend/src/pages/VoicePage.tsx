@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Download, LoaderCircle, Mic, Square, Volume2, VolumeX } from "lucide-react";
+import { useNavigate } from "react-router";
 import {
   ApiError,
   downloadVoiceModel,
@@ -20,6 +21,7 @@ import {
   SPEECH_VOICE_PREFERENCE_KEY,
 } from "../lib/speech.ts";
 import { watchForSpeechPause } from "../lib/voiceSilence.ts";
+import { parseVoiceQuickCommand } from "../lib/voiceQuickCommand.ts";
 import { hasLocalDeviceSession } from "../services/device.ts";
 import {
   getCloudModelPricingLabel,
@@ -62,6 +64,7 @@ function describeError(error: unknown): string {
 export function VoicePage() {
   const {
     aiStatus,
+    availableApplications,
     commandError,
     health,
     localAIStatus,
@@ -93,9 +96,11 @@ export function VoicePage() {
   const recordingTimeoutRef = useRef<number | null>(null);
   const silenceCleanupRef = useRef<(() => void) | null>(null);
   const browserRecognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const quickCommandNavigationTimeoutRef = useRef<number | null>(null);
   const recognizedTextRef = useRef("");
   const recognitionFailedRef = useRef(false);
   const selectedSpeechVoiceRef = useRef(selectedSpeechVoiceURI);
+  const navigate = useNavigate();
   const preferredVoiceLanguage = language === "auto" ? navigator.language : language;
   const rankedSpeechVoices = rankBrowserSpeechVoices(speechVoices, preferredVoiceLanguage);
   const selectedSpeechVoice = rankedSpeechVoices.find((voice) => voice.voiceURI === selectedSpeechVoiceURI)
@@ -119,6 +124,9 @@ export function VoicePage() {
     return () => {
       active = false;
       if (recordingTimeoutRef.current !== null) window.clearTimeout(recordingTimeoutRef.current);
+      if (quickCommandNavigationTimeoutRef.current !== null) {
+        window.clearTimeout(quickCommandNavigationTimeoutRef.current);
+      }
       silenceCleanupRef.current?.();
       if (recorderRef.current?.state === "recording") recorderRef.current.stop();
       if (browserRecognitionRef.current) {
@@ -176,6 +184,7 @@ export function VoicePage() {
     try {
       const result = await transcribeAudio(audio, selectedLanguage);
       setTranscript(result.text);
+      if (handleVoiceQuickCommand(result.text, result.language)) return;
       const speechQueue = speakReplies
         ? createSpeechQueue(result.language, selectedSpeechVoiceRef.current || undefined)
         : null;
@@ -211,6 +220,10 @@ export function VoicePage() {
     setError("");
     setReplyText("");
     setTranscript(text);
+    if (handleVoiceQuickCommand(text, responseLanguage)) {
+      setWorking(false);
+      return;
+    }
     let receivedLocalReply = false;
     const speechQueue = speakReplies
       ? createSpeechQueue(responseLanguage, selectedSpeechVoiceRef.current || undefined)
@@ -239,6 +252,46 @@ export function VoicePage() {
     } finally {
       setWorking(false);
     }
+  }
+
+  function handleVoiceQuickCommand(text: string, responseLanguage: string): boolean {
+    const command = parseVoiceQuickCommand(text);
+    if (!command) return false;
+
+    const confirmation = `Opening ${command.label}.`;
+    setReplyText(confirmation);
+    if (!speakReplies || !("speechSynthesis" in window)) {
+      navigate(command.path);
+      return true;
+    }
+
+    const utterance = new SpeechSynthesisUtterance(confirmation);
+    const voice = rankedSpeechVoices.find(
+      (candidate) => candidate.voiceURI === selectedSpeechVoiceRef.current,
+    ) ?? rankBrowserSpeechVoices(speechVoices, responseLanguage)[0];
+    if (voice) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+    } else {
+      utterance.lang = responseLanguage === "ur" ? "ur-PK" : responseLanguage === "en" ? "en-US" : navigator.language;
+    }
+
+    let navigated = false;
+    const openCommandPage = () => {
+      if (navigated) return;
+      navigated = true;
+      if (quickCommandNavigationTimeoutRef.current !== null) {
+        window.clearTimeout(quickCommandNavigationTimeoutRef.current);
+        quickCommandNavigationTimeoutRef.current = null;
+      }
+      navigate(command.path);
+    };
+    utterance.onend = openCommandPage;
+    utterance.onerror = openCommandPage;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
+    quickCommandNavigationTimeoutRef.current = window.setTimeout(openCommandPage, 5_000);
+    return true;
   }
 
   function startBrowserRecognition() {
@@ -827,6 +880,38 @@ export function VoicePage() {
                 </>}
           </p>
         </div>
+      </Panel>
+      <Panel title="VOICE QUICK COMMANDS">
+        <p className="text-sm leading-6 text-astra-muted">
+          Speak a direct command to open an ASTRA page. These shortcuts run locally in the website and do not need
+          Gemini or Ollama to interpret them. For example: “Open Tasks”, “Open Calendar”, “Start Web Research”,
+          “Open System Monitor”, or “Pair Local Device”.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {[
+            ["code", "VS Code"],
+            ["cursor", "Cursor"],
+            ["chrome", "Chrome"],
+            ["settings", "Windows Settings"],
+            ["notepad", "Notepad"],
+            ["calculator", "Calculator"],
+            ["explorer", "File Explorer"],
+          ]
+            .filter(([application]) => hasLocalDeviceSession() && availableApplications?.includes(application))
+            .map(([, label]) => (
+              <span
+                key={label}
+                className="rounded-full border border-astra-cyan/20 bg-slate-950/45 px-3 py-1.5 text-xs text-astra-muted"
+              >
+                “Open {label}”
+              </span>
+            ))}
+        </div>
+        {hasLocalDeviceSession() && availableApplications?.length ? null : (
+          <p className="mt-3 text-xs text-astra-muted">
+            To open desktop apps by voice, pair this desktop in Automation first. Only detected apps are supported.
+          </p>
+        )}
       </Panel>
     </div>
   );

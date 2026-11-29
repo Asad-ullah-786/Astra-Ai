@@ -5166,16 +5166,165 @@ button.llm-model:not(:disabled):focus-visible {
   transform: translateY(-2px);
 }
 
-.astra-guide-launcher > svg {
-  box-sizing: content-box;
+.astra-guide-robot {
+  position: relative;
+  display: block;
+  width: 2.45rem;
+  height: 2.45rem;
+  flex: 0 0 auto;
+  color: #a7f4ff;
+  animation: astra-guide-bot-float 3.2s ease-in-out infinite;
+}
+
+.astra-guide-launcher-bot {
   border: 1px solid rgba(111, 234, 255, 0.42);
   border-radius: 50%;
-  padding: 0.5rem;
-  color: #8ef0ff;
   background: rgba(0, 150, 210, 0.2);
 }
 
-.astra-guide-launcher > span {
+.astra-guide-avatar {
+  border: 1px solid rgba(93, 227, 255, 0.5);
+  border-radius: 0.8rem;
+  background: linear-gradient(145deg, rgba(0, 173, 235, 0.24), rgba(73, 72, 196, 0.18));
+  box-shadow: inset 0 0 15px rgba(19, 181, 238, 0.14);
+}
+
+.astra-guide-robot-antenna {
+  position: absolute;
+  top: 0.25rem;
+  left: 50%;
+  width: 2px;
+  height: 0.56rem;
+  border-radius: 2px;
+  background: #64dff8;
+  transform: translateX(-50%);
+}
+
+.astra-guide-robot-antenna i {
+  position: absolute;
+  top: -0.13rem;
+  left: 50%;
+  width: 0.32rem;
+  height: 0.32rem;
+  border: 1px solid #a6f5ff;
+  border-radius: 50%;
+  background: #31c9f0;
+  box-shadow: 0 0 9px rgba(55, 221, 255, 0.86);
+  transform: translateX(-50%);
+}
+
+.astra-guide-robot-face {
+  position: absolute;
+  top: 0.78rem;
+  left: 50%;
+  width: 1.65rem;
+  height: 1.34rem;
+  border: 1.5px solid rgba(139, 235, 255, 0.92);
+  border-radius: 0.48rem 0.48rem 0.56rem 0.56rem;
+  background: linear-gradient(145deg, rgba(13, 69, 98, 0.98), rgba(14, 33, 72, 0.98));
+  box-shadow: inset 0 0 12px rgba(35, 202, 255, 0.24), 0 0 10px rgba(28, 197, 244, 0.2);
+  transform: translateX(-50%);
+}
+
+.astra-guide-robot-face::before,
+.astra-guide-robot-face::after {
+  position: absolute;
+  top: 0.36rem;
+  width: 0.14rem;
+  height: 0.38rem;
+  border: 1px solid rgba(103, 221, 249, 0.72);
+  border-radius: 2px;
+  background: rgba(31, 159, 207, 0.3);
+  content: "";
+}
+
+.astra-guide-robot-face::before {
+  left: -0.23rem;
+}
+
+.astra-guide-robot-face::after {
+  right: -0.23rem;
+}
+
+.astra-guide-robot-face > i {
+  position: absolute;
+  top: 0.38rem;
+  width: 0.2rem;
+  height: 0.24rem;
+  border-radius: 50%;
+  background: #8af5ff;
+  box-shadow: 0 0 7px rgba(87, 231, 255, 0.9);
+  animation: astra-guide-bot-blink 4.8s ease-in-out infinite;
+}
+
+.astra-guide-robot-face > i:first-child {
+  left: 0.35rem;
+}
+
+.astra-guide-robot-face > i:last-child {
+  right: 0.35rem;
+  animation-delay: 0.08s;
+}
+
+.astra-guide-robot-mouth {
+  position: absolute;
+  bottom: 0.4rem;
+  left: 50%;
+  width: 0.38rem;
+  height: 0.07rem;
+  border-radius: 999px;
+  background: #62dff7;
+  box-shadow: 0 0 5px rgba(87, 231, 255, 0.62);
+  transform: translateX(-50%);
+}
+
+.astra-guide-robot.is-open .astra-guide-robot-mouth {
+  width: 0.46rem;
+  height: 0.12rem;
+  border: 1px solid #62dff7;
+  border-top: 0;
+  border-radius: 0 0 999px 999px;
+  background: transparent;
+}
+
+.astra-guide-robot.is-thinking .astra-guide-robot-antenna i {
+  animation: astra-guide-bot-signal 0.75s ease-in-out infinite alternate;
+}
+
+.astra-guide-robot.is-thinking .astra-guide-robot-face > i {
+  animation: astra-guide-bot-thinking 0.7s ease-in-out infinite alternate;
+}
+
+.astra-guide-robot.is-thinking .astra-guide-robot-mouth {
+  animation: astra-guide-bot-talking 0.48s ease-in-out infinite alternate;
+}
+
+@keyframes astra-guide-bot-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+@keyframes astra-guide-bot-blink {
+  0%, 42%, 46%, 100% { transform: scaleY(1); }
+  44% { transform: scaleY(0.12); }
+}
+
+@keyframes astra-guide-bot-signal {
+  from { opacity: 0.55; box-shadow: 0 0 5px rgba(55, 221, 255, 0.55); }
+  to { opacity: 1; box-shadow: 0 0 13px rgba(55, 221, 255, 1); }
+}
+
+@keyframes astra-guide-bot-thinking {
+  from { opacity: 0.5; transform: scale(0.78); }
+  to { opacity: 1; transform: scale(1.08); }
+}
+
+@keyframes astra-guide-bot-talking {
+  from { transform: translateX(-50%) scaleX(0.6); }
+  to { transform: translateX(-50%) scaleX(1.35); }
+}
+
+.astra-guide-launcher > span:last-child {
   display: flex;
   flex-direction: column;
   align-items: flex-start;

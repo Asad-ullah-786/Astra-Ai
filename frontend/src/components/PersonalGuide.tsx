@@ -3,7 +3,6 @@ import {
   ArrowRight,
   Compass,
   LoaderCircle,
-  MessageCircle,
   RefreshCw,
   Send,
   Sparkles,
@@ -21,6 +20,26 @@ interface GuideMessage {
   role: "user" | "assistant";
   content: string;
   modelContent?: string;
+}
+
+function GuideRobot({ className, isThinking = false, isOpen = false }: {
+  className: string;
+  isThinking?: boolean;
+  isOpen?: boolean;
+}) {
+  return (
+    <span
+      className={`astra-guide-robot ${className} ${isThinking ? "is-thinking" : ""} ${isOpen ? "is-open" : ""}`}
+      aria-hidden="true"
+    >
+      <span className="astra-guide-robot-antenna"><i /></span>
+      <span className="astra-guide-robot-face">
+        <i />
+        <i />
+      </span>
+      <span className="astra-guide-robot-mouth" />
+    </span>
+  );
 }
 
 function errorText(error: unknown): string {
@@ -180,7 +199,7 @@ export function PersonalGuide() {
           aria-labelledby="astra-guide-title"
         >
           <header className="astra-guide-header">
-            <span className="astra-guide-avatar" aria-hidden="true"><Sparkles className="size-5" /></span>
+            <GuideRobot className="astra-guide-avatar" isThinking={sending} />
             <div className="astra-guide-heading">
               <span>YOUR ASTRA ASSISTANT</span>
               <h2 id="astra-guide-title">Personal Guide</h2>
@@ -289,7 +308,7 @@ export function PersonalGuide() {
         aria-label={open ? "Close ASTRA Personal Guide" : "Open ASTRA Personal Guide"}
         onClick={() => setOpen((current) => !current)}
       >
-        {open ? <X className="size-5" /> : <MessageCircle className="size-5" />}
+        <GuideRobot className="astra-guide-launcher-bot" isThinking={sending} isOpen={open} />
         <span><strong>PERSONAL GUIDE</strong><small>Ask ASTRA</small></span>
       </button>
     </div>

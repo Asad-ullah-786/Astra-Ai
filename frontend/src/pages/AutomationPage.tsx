@@ -183,8 +183,8 @@ export function AutomationPage() {
             <>
               <ol className="mb-3 grid gap-2 text-xs leading-5 text-astra-muted">
                 <li>
-                  <strong className="text-white">Download and extract ASTRA on this Windows PC.</strong>{" "}
-                  Use the source ZIP below and extract it to a folder you can find again.
+                  <strong className="text-white">Download and extract the ASTRA Companion on this Windows PC.</strong>{" "}
+                  Use the companion ZIP below and extract it to a folder you can find again.
                 </li>
                 <li>
                   <strong className="text-white">Install the companion once.</strong>{" "}
@@ -220,12 +220,11 @@ export function AutomationPage() {
                 </figcaption>
               </figure>
               <a
-                href="https://github.com/Asad-ullah-786/Astra-Ai/archive/refs/heads/main.zip"
-                target="_blank"
-                rel="noreferrer"
+                href="/downloads/ASTRA-Companion-2026-11-29.zip"
+                download
                 className="mb-3 inline-block text-xs text-astra-cyan underline"
               >
-                DOWNLOAD ASTRA COMPANION (ZIP)
+                DOWNLOAD LATEST ASTRA COMPANION (ZIP)
               </a>
             </>
           ) : (

@@ -45,6 +45,7 @@ import { useScrollHint } from "../hooks/useScrollHint.ts";
 import { notifySuccess } from "../lib/notifications.ts";
 import { formatGigabytes, formatPercent } from "../lib/format.ts";
 import { launchApplication } from "../services/api.ts";
+import { hasLocalDeviceSession } from "../services/device.ts";
 import { captureScreenFrame, downloadBlob } from "../services/screenshot.ts";
 import { getMissionStatus, getTimelineTasks, type MissionRange } from "../lib/mission.ts";
 import { getLLMStatusCards, getLocalModelOverviewCards } from "../lib/llmProviders.ts";
@@ -234,6 +235,7 @@ export function DashboardPage() {
   const { health, stats, conversations, messages, activities, activityError, modules, aiStatus, localAIStatus, localSelectedModel, localClientAvailability, availableApplications, state, tasks, memories } = useAstra();
   const navigate = useNavigate();
   const mobileBrowser = isMobileBrowser(navigator.userAgent);
+  const localDevicePaired = hasLocalDeviceSession();
   const dashboardAIStatus = aiStatus
     ? {
         ...aiStatus,
@@ -502,28 +504,28 @@ export function DashboardPage() {
             <>
               <QuickExternalLink
                 href="/automation"
-                label={health?.cloud_deployment ? "Pair Local Device" : "Manage Device"}
+                label={localDevicePaired ? "Manage Local Device" : "Pair Local Device"}
                 icon={PlugZap}
               />
-              {availableApplications?.includes("code") ? (
+              {localDevicePaired && availableApplications?.includes("code") ? (
                 <QuickAction label={workingAction === "code" ? "Opening VS Code..." : "Open VS Code"} icon={Code2} disabled={Boolean(workingAction)} onClick={() => void launch("code")} />
               ) : null}
-              {availableApplications?.includes("cursor") ? (
+              {localDevicePaired && availableApplications?.includes("cursor") ? (
                 <QuickAction label={workingAction === "cursor" ? "Opening Cursor..." : "Open Cursor"} icon={MousePointer2} disabled={Boolean(workingAction)} onClick={() => void launch("cursor")} />
               ) : null}
-              {availableApplications?.includes("chrome") ? (
+              {localDevicePaired && availableApplications?.includes("chrome") ? (
                 <QuickAction label={workingAction === "chrome" ? "Opening Chrome..." : "Open Chrome"} icon={Chrome} disabled={Boolean(workingAction)} onClick={() => void launch("chrome")} />
               ) : null}
-              {availableApplications?.includes("settings") ? (
+              {localDevicePaired && availableApplications?.includes("settings") ? (
                 <QuickAction label={workingAction === "settings" ? "Opening Settings..." : "Open Windows Settings"} icon={Settings2} disabled={Boolean(workingAction)} onClick={() => void launch("settings")} />
               ) : null}
-              {availableApplications?.includes("notepad") ? (
+              {localDevicePaired && availableApplications?.includes("notepad") ? (
                 <QuickAction label={workingAction === "notepad" ? "Opening Notepad..." : "Open Notepad"} icon={FileText} disabled={Boolean(workingAction)} onClick={() => void launch("notepad")} />
               ) : null}
-              {availableApplications?.includes("calculator") ? (
+              {localDevicePaired && availableApplications?.includes("calculator") ? (
                 <QuickAction label={workingAction === "calculator" ? "Opening Calculator..." : "Open Calculator"} icon={Calculator} disabled={Boolean(workingAction)} onClick={() => void launch("calculator")} />
               ) : null}
-              {availableApplications?.includes("explorer") ? (
+              {localDevicePaired && availableApplications?.includes("explorer") ? (
                 <QuickAction label={workingAction === "explorer" ? "Opening File Explorer..." : "Open File Explorer"} icon={FolderOpen} disabled={Boolean(workingAction)} onClick={() => void launch("explorer")} />
               ) : null}
               {canCaptureBrowserScreen() ? (
@@ -534,7 +536,7 @@ export function DashboardPage() {
                   onClick={() => void takeScreenshot()}
                 />
               ) : null}
-              {availableApplications !== null && availableApplications.length === 0 ? (
+              {localDevicePaired && availableApplications !== null && availableApplications.length === 0 ? (
                 <p className="text-xs text-astra-muted">No supported desktop apps detected on this device.</p>
               ) : null}
             </>

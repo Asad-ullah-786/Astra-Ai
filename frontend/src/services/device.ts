@@ -28,6 +28,16 @@ interface LocalNetworkRequestInit extends RequestInit {
   targetAddressSpace: "loopback";
 }
 
+class LocalDeviceRequestError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "LocalDeviceRequestError";
+    this.status = status;
+  }
+}
+
 function localDeviceToken(): string {
   return sessionStorage.getItem(DEVICE_SESSION_KEY) ?? "";
 }
@@ -63,7 +73,7 @@ async function localRequest<T>(path: string, init: RequestInit = {}): Promise<T>
     } catch (error) {
       if (!(error instanceof SyntaxError)) throw error;
     }
-    throw new Error(message);
+    throw new LocalDeviceRequestError(response.status, message);
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
@@ -115,8 +125,18 @@ export function getLocalAIClients(): Promise<Record<string, boolean>> {
 }
 
 export async function getLocalDeviceApplications(): Promise<string[]> {
-  const response = await localRequest<{ applications: string[] }>("/api/v1/device/applications");
-  return response.applications;
+  try {
+    const response = await localRequest<{ applications: string[] }>("/api/v1/device/applications");
+    return response.applications;
+  } catch (error) {
+    if (!(error instanceof LocalDeviceRequestError) || error.status !== 404) throw error;
+    const clients = await getLocalAIClients();
+    return [
+      ...(clients.copilot ? ["code"] : []),
+      ...(clients.cursor ? ["cursor"] : []),
+      ...(clients.browser_agent && clients.chrome ? ["chrome"] : []),
+    ];
+  }
 }
 
 export function getLocalAIStatus(): Promise<DeviceAIStatus> {

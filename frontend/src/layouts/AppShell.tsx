@@ -24,6 +24,7 @@ import {
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { Mic } from "lucide-react";
 import { CommandBar } from "../components/CommandBar.tsx";
+import { PersonalGuide } from "../components/PersonalGuide.tsx";
 import { Waveform } from "../components/Waveform.tsx";
 import { useAstra } from "../hooks/useAstra.ts";
 import { useClock } from "../hooks/useClock.ts";
@@ -493,6 +494,7 @@ export function AppShell() {
       </div>
 
       {successMessage ? <div className="astra-success-toast" role="status" aria-live="polite">{successMessage}</div> : null}
+      <PersonalGuide />
 
       <footer className={`astra-statusbar ${isChatPage ? "is-chat-page" : ""} ${isVoicePage ? "is-voice-page" : ""}`}>
         <div className="astra-status-tiles">

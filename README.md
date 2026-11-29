@@ -16,6 +16,7 @@ Advanced Smart Technology & Responsive Assistant. ASTRA is a local-first persona
 - The dashboard LLM status grid includes the reference model/client catalog; local model availability is derived from Ollama and Claude Code/Cursor/Copilot availability is derived from installed commands. Unconfigured providers are clearly labeled rather than shown as connected.
 - AI Core is the live local-model chat workspace; Conversations is a separate searchable archive for resuming or deleting saved chats.
 - The dashboard application switcher opens every module, and the profile menu links to local settings and activity history.
+- The always-available Personal Guide explains the current page, links to related features, and answers ASTRA website questions through the active AI provider.
 - The live intelligence feed refreshes from local activity logs every 15 seconds and reports refresh errors instead of fabricating entries.
 - Clear errors when Ollama is unavailable or no model has been selected; ASTRA does not simulate AI responses.
 - Explicitly saved personal memories, local knowledge search, and relevant memory context in local chats.

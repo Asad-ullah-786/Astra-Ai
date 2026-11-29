@@ -5125,6 +5125,385 @@ button.llm-model:not(:disabled):focus-visible {
   gap: clamp(0.5rem, 1.2vw, 1.1rem);
 }
 
+.astra-guide {
+  position: fixed;
+  z-index: 80;
+  right: clamp(0.75rem, 2vw, 1.5rem);
+  bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.75rem;
+  pointer-events: none;
+}
+
+.astra-guide button,
+.astra-guide a {
+  pointer-events: auto;
+}
+
+.astra-guide-launcher {
+  display: inline-flex;
+  min-height: 3.35rem;
+  align-items: center;
+  gap: 0.65rem;
+  border: 1px solid rgba(67, 218, 255, 0.62);
+  border-radius: 999px;
+  padding: 0.42rem 1rem 0.42rem 0.48rem;
+  color: #e8fbff;
+  background:
+    radial-gradient(ellipse at 18% 0, rgba(28, 196, 255, 0.3), transparent 70%),
+    linear-gradient(140deg, rgba(5, 37, 61, 0.98), rgba(4, 17, 34, 0.98));
+  box-shadow: 0 0 25px rgba(0, 190, 255, 0.24), 0 10px 28px rgba(0, 0, 0, 0.32);
+  cursor: pointer;
+  transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+
+.astra-guide-launcher:hover,
+.astra-guide-launcher.is-open {
+  border-color: #9af4ff;
+  box-shadow: 0 0 30px rgba(0, 205, 255, 0.36), 0 12px 30px rgba(0, 0, 0, 0.38);
+  transform: translateY(-2px);
+}
+
+.astra-guide-launcher > svg {
+  box-sizing: content-box;
+  border: 1px solid rgba(111, 234, 255, 0.42);
+  border-radius: 50%;
+  padding: 0.5rem;
+  color: #8ef0ff;
+  background: rgba(0, 150, 210, 0.2);
+}
+
+.astra-guide-launcher > span {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.13rem;
+}
+
+.astra-guide-launcher strong {
+  color: #b7f5ff;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.12em;
+}
+
+.astra-guide-launcher small {
+  color: #89a9c5;
+  font-size: 0.68rem;
+}
+
+.astra-guide-panel {
+  display: flex;
+  width: min(25rem, calc(100vw - 1.5rem));
+  max-height: min(43rem, calc(100dvh - 10.5rem));
+  min-height: min(30rem, calc(100dvh - 10.5rem));
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(71, 203, 244, 0.48);
+  border-radius: 1.2rem;
+  color: #e7f5ff;
+  background:
+    radial-gradient(ellipse at 10% 0, rgba(0, 166, 230, 0.16), transparent 46%),
+    linear-gradient(155deg, rgba(5, 23, 41, 0.99), rgba(2, 10, 23, 0.99));
+  box-shadow: 0 0 38px rgba(0, 172, 238, 0.18), 0 22px 65px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+}
+
+.astra-guide-header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.65rem;
+  border-bottom: 1px solid rgba(91, 174, 218, 0.18);
+  padding: 0.8rem 0.9rem;
+}
+
+.astra-guide-avatar {
+  display: grid;
+  width: 2.45rem;
+  height: 2.45rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(93, 227, 255, 0.5);
+  border-radius: 0.8rem;
+  color: #97f1ff;
+  background: linear-gradient(145deg, rgba(0, 173, 235, 0.24), rgba(73, 72, 196, 0.18));
+  box-shadow: inset 0 0 15px rgba(19, 181, 238, 0.14);
+}
+
+.astra-guide-heading {
+  min-width: 0;
+  flex: 1;
+}
+
+.astra-guide-heading > span,
+.astra-guide-page-context > span,
+.astra-guide-welcome > span {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #65cbe7;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.12em;
+}
+
+.astra-guide-heading h2 {
+  margin: 0.12rem 0 0;
+  color: #f0fbff;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+}
+
+.astra-guide-icon-button {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(116, 164, 198, 0.2);
+  border-radius: 0.6rem;
+  color: #91b4ca;
+  background: rgba(7, 24, 40, 0.75);
+  cursor: pointer;
+}
+
+.astra-guide-icon-button:hover:not(:disabled) {
+  border-color: rgba(75, 208, 246, 0.6);
+  color: #d7faff;
+}
+
+.astra-guide-icon-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.astra-guide-page-context {
+  flex: 0 0 auto;
+  margin: 0.75rem 0.8rem 0;
+  border: 1px solid rgba(75, 177, 219, 0.2);
+  border-radius: 0.9rem;
+  padding: 0.7rem 0.75rem;
+  background: rgba(3, 17, 31, 0.72);
+}
+
+.astra-guide-page-context strong {
+  display: block;
+  margin-top: 0.35rem;
+  color: #e8faff;
+  font-size: 0.82rem;
+}
+
+.astra-guide-page-context p {
+  margin: 0.25rem 0 0;
+  color: #9eb4c9;
+  font-size: 0.7rem;
+  line-height: 1.45;
+}
+
+.astra-guide-page-context nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.55rem;
+}
+
+.astra-guide-page-context nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1px solid rgba(47, 168, 216, 0.2);
+  border-radius: 999px;
+  padding: 0.28rem 0.5rem;
+  color: #91ddef;
+  font-size: 0.63rem;
+  text-decoration: none;
+}
+
+.astra-guide-page-context nav a:hover {
+  border-color: rgba(67, 218, 255, 0.55);
+  background: rgba(0, 149, 209, 0.12);
+}
+
+.astra-guide-messages {
+  display: flex;
+  min-height: 4rem;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.65rem;
+  overflow-y: auto;
+  padding: 0.8rem;
+  scrollbar-color: rgba(55, 169, 210, 0.48) transparent;
+}
+
+.astra-guide-welcome {
+  border: 1px solid rgba(69, 196, 229, 0.18);
+  border-radius: 0.9rem;
+  padding: 0.75rem;
+  background: rgba(10, 37, 58, 0.55);
+}
+
+.astra-guide-welcome p {
+  margin: 0.35rem 0 0;
+  color: #c3d7e8;
+  font-size: 0.76rem;
+  line-height: 1.55;
+}
+
+.astra-guide-message {
+  display: flex;
+  max-width: 94%;
+  align-items: flex-start;
+  gap: 0.4rem;
+  border: 1px solid rgba(64, 190, 229, 0.18);
+  border-radius: 0.9rem 0.9rem 0.9rem 0.25rem;
+  padding: 0.6rem 0.7rem;
+  background: rgba(11, 34, 54, 0.8);
+}
+
+.astra-guide-message.is-user {
+  align-self: flex-end;
+  border-color: rgba(64, 188, 240, 0.32);
+  border-radius: 0.9rem 0.9rem 0.25rem 0.9rem;
+  background: rgba(12, 72, 111, 0.52);
+}
+
+.astra-guide-message > svg {
+  flex: 0 0 auto;
+  margin-top: 0.15rem;
+  color: #73e5ff;
+}
+
+.astra-guide-message p {
+  margin: 0;
+  color: #d7e8f5;
+  font-size: 0.75rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.astra-guide-thinking {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #8acde1;
+  font-size: 0.68rem;
+}
+
+.astra-guide-topics {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0 0.8rem 0.65rem;
+}
+
+.astra-guide-topics button {
+  border: 1px solid rgba(58, 166, 209, 0.28);
+  border-radius: 999px;
+  padding: 0.34rem 0.55rem;
+  color: #9ed8e8;
+  background: rgba(6, 32, 50, 0.72);
+  font-size: 0.64rem;
+  cursor: pointer;
+}
+
+.astra-guide-topics button:hover:not(:disabled) {
+  border-color: rgba(77, 220, 255, 0.68);
+  color: #effcff;
+}
+
+.astra-guide-topics button:disabled {
+  cursor: wait;
+  opacity: 0.5;
+}
+
+.astra-guide-error {
+  margin: 0;
+  padding: 0 0.8rem 0.45rem;
+  color: #ff9aa7;
+  font-size: 0.68rem;
+}
+
+.astra-guide-composer {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.45rem;
+  margin: 0 0.8rem;
+  border: 1px solid rgba(65, 184, 224, 0.38);
+  border-radius: 0.85rem;
+  padding: 0.35rem;
+  background: rgba(1, 10, 21, 0.8);
+}
+
+.astra-guide-composer:focus-within {
+  border-color: rgba(89, 226, 255, 0.82);
+  box-shadow: 0 0 13px rgba(0, 175, 233, 0.13);
+}
+
+.astra-guide-composer input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  padding: 0.45rem 0.55rem;
+  color: #effaff;
+  background: transparent;
+  font-size: 0.75rem;
+}
+
+.astra-guide-composer input::placeholder {
+  color: #718ba2;
+}
+
+.astra-guide-composer button {
+  display: grid;
+  width: 2.15rem;
+  height: 2.15rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(81, 212, 244, 0.4);
+  border-radius: 0.65rem;
+  color: #a4f3ff;
+  background: rgba(0, 141, 197, 0.2);
+  cursor: pointer;
+}
+
+.astra-guide-composer button:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+
+.astra-guide-footnote {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0.55rem 0.6rem 0.7rem;
+  color: #718aa1;
+  font-size: 0.61rem;
+}
+
+.astra-guide-footnote a {
+  color: #83d9ec;
+  text-decoration: none;
+}
+
+.astra-guide-footnote a:hover {
+  color: #e0fbff;
+  text-decoration: underline;
+}
+
+.astra-guide :focus-visible {
+  outline: 2px solid #6beaff;
+  outline-offset: 2px;
+}
+
 .astra-talk-console {
   width: 100%;
   min-height: 4.15rem;

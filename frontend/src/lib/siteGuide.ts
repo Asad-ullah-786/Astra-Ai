@@ -170,6 +170,22 @@ export const SITE_GUIDE_TOPICS = [
   "How do I pair my PC?",
 ];
 
+const GUIDE_QUICK_ANSWERS: Record<string, (page: GuidePage) => string> = {
+  "what is astra?": () =>
+    "ASTRA is your personal assistant workspace for AI chat, voice commands, tasks and calendar, saved conversations, memory, knowledge search, web research, and system monitoring. Some features need an AI provider or a paired Windows companion; desktop actions are limited to supported apps and websites.",
+  "guide me through this page": (page) =>
+    `You're on ${page.title}. ${page.description} Related pages: ${page.links.map((link) => link.label).join(", ")}.`,
+  "how do i use voice commands?": () =>
+    "Open Voice, choose an available voice model and language, then select CLICK HERE TO TALK and allow microphone access when asked. Say your command; ASTRA will process the recognized speech. Opening supported desktop apps also requires the Windows companion to be paired and running.",
+  "how do i pair my pc?": () =>
+    "Open Pair Local Device (Automation), download and extract the companion ZIP, then run install_companion.bat (Python 3.11 is required) and start_companion.bat. Copy the 8-character code from the companion window, allow local-network access if prompted, enter the code on the page, and select PAIR DEVICE within 5 minutes. Keep the companion running; each code works once.",
+};
+
+export function getGuideAnswer(question: string, page: GuidePage): string | undefined {
+  const normalizedQuestion = question.trim().replace(/\s+/g, " ").toLowerCase();
+  return GUIDE_QUICK_ANSWERS[normalizedQuestion]?.(page);
+}
+
 export function getGuidePage(pathname: string): GuidePage {
   return GUIDE_PAGES.find((page) => page.path === pathname) ?? GUIDE_PAGES[0]!;
 }

@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router";
 import type { AIStreamEvent } from "../types/index.ts";
-import { createGuidePrompt, getGuidePage, SITE_GUIDE_TOPICS } from "../lib/siteGuide.ts";
+import { createGuidePrompt, getGuideAnswer, getGuidePage, SITE_GUIDE_TOPICS } from "../lib/siteGuide.ts";
 import { streamCommand } from "../services/api.ts";
 import { chatWithLocalAI, hasLocalDeviceSession } from "../services/device.ts";
 import { useAstra } from "../hooks/useAstra.ts";
@@ -91,10 +91,11 @@ export function PersonalGuide() {
     inputRef.current?.focus();
   }
 
-  async function askGuide(rawQuestion: string) {
+  async function askGuide(rawQuestion: string, usePredefinedAnswer = false) {
     const text = rawQuestion.trim();
     if (!text || sending) return;
 
+    const predefinedAnswer = usePredefinedAnswer ? getGuideAnswer(text, page) : undefined;
     messageSequenceRef.current += 1;
     const messageId = `guide-user-${messageSequenceRef.current}`;
     const replyId = `guide-reply-${messageSequenceRef.current}`;
@@ -108,10 +109,12 @@ export function PersonalGuide() {
     const nextMessages = [...messages, userMessage];
     setMessages([
       ...nextMessages,
-      { id: replyId, role: "assistant", content: "" },
+      { id: replyId, role: "assistant", content: predefinedAnswer ?? "" },
     ]);
     setQuestion("");
     setError("");
+    if (predefinedAnswer !== undefined) return;
+
     setSending(true);
 
     try {
@@ -268,7 +271,7 @@ export function PersonalGuide() {
                 type="button"
                 key={topic}
                 disabled={sending}
-                onClick={() => void askGuide(topic)}
+                onClick={() => void askGuide(topic, true)}
               >
                 {topic}
               </button>

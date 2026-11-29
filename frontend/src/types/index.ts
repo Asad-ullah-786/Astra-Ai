@@ -217,6 +217,7 @@ export interface AstraContextValue {
   availableApplications: string[] | null;
   online: boolean;
   connectionError: string | null;
+  modelSelectionError: string | null;
   activityError: string | null;
   commandError: string | null;
   state: AssistantState;

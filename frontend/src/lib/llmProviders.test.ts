@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   getCloudModelPricingLabel,
+  getDefaultFreeAIModel,
   getFreeGeminiVoiceModels,
   getLLMStatusCards,
   getLocalModelDownloadQueue,
   getLocalModelOverviewCards,
+  getNoAIModelMessage,
   getVoiceModelLanguageInfo,
   isVerifiedFreeOllamaVoiceModel,
 } from "./llmProviders.ts";
@@ -217,6 +219,67 @@ describe("LLM status catalog", () => {
     expect(getCloudModelPricingLabel("gemini", "gemma-4-31b-it")).toBe("Free tier");
     expect(getCloudModelPricingLabel("gemini", "gemini-4-carbon")).toBe("Paid");
     expect(getCloudModelPricingLabel("openai", "gpt-4.1-mini")).toBe("Paid");
+  });
+
+  it("chooses a connected free Gemini model before paid or unavailable models", () => {
+    const status = {
+      ...connectedAI,
+      connected: false,
+      models: [],
+      gemini: {
+        configured: true,
+        connected: true,
+        models: ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-4-carbon"],
+        error: null,
+      },
+    };
+
+    expect(getDefaultFreeAIModel(status)).toBe("gemini:gemini-2.5-flash");
+  });
+
+  it("falls back to an installed free Ollama model when Gemini has no free option", () => {
+    const status = {
+      ...connectedAI,
+      selected_model: null,
+      gemini: {
+        configured: true,
+        connected: true,
+        models: ["gemini-4-carbon"],
+        error: null,
+      },
+    };
+
+    expect(getDefaultFreeAIModel(status)).toBe("qwen2.5:1.5b");
+  });
+
+  it("uses an installed model from the paired PC when hosted Ollama is unavailable", () => {
+    const status = {
+      ...connectedAI,
+      selected_model: null,
+      connected: false,
+      models: [],
+    };
+    const pairedAI = {
+      connected: true,
+      models: [
+        { name: "qwen2.5:1.5b", size: 1_000_000_000, parameter_size: "1.5B", modified_at: null },
+      ],
+    };
+
+    expect(getDefaultFreeAIModel(status, pairedAI)).toBe("qwen2.5:1.5b");
+  });
+
+  it("does not choose a model when no free provider is connected and reports the provider error", () => {
+    const status = {
+      ...connectedAI,
+      connected: false,
+      models: [],
+      gemini: { configured: false, connected: false, models: [], error: null },
+      error: "Set ASTRA_OLLAMA_URL to the hosted Ollama server.",
+    };
+
+    expect(getDefaultFreeAIModel(status)).toBeNull();
+    expect(getNoAIModelMessage(status, true)).toContain(status.error);
   });
 
   it("only offers verified free Ollama models and free-tier Gemini models for voice", () => {

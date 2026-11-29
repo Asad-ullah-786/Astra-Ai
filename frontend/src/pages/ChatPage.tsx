@@ -3,6 +3,8 @@ import { NavLink } from "react-router";
 import { CommandBar } from "../components/CommandBar.tsx";
 import { ConversationPanel } from "../components/ConversationPanel.tsx";
 import { useAstra } from "../hooks/useAstra.ts";
+import { getNoAIModelMessage } from "../lib/llmProviders.ts";
+import { getPersonalProviderName, hasPersonalProviderKey } from "../services/api.ts";
 
 export function ChatPage() {
   const {
@@ -10,7 +12,6 @@ export function ChatPage() {
     localAIStatus,
     localSelectedModel,
     health,
-    online,
     messages,
     commandError,
     state,
@@ -21,18 +22,25 @@ export function ChatPage() {
   const openaiStatus = aiStatus?.openai;
   const selectedModel = localSelectedModel ?? aiStatus?.selected_model ?? null;
   const isPairedLocalModel = Boolean(health?.cloud_deployment && localSelectedModel);
+  const pairedLocalModelReady = Boolean(
+    isPairedLocalModel &&
+      localAIStatus?.connected &&
+      localAIStatus.models.some((model) => model.name === localSelectedModel),
+  );
+  const personalProviderActive = hasPersonalProviderKey() && !pairedLocalModelReady;
   const isGeminiSelected = Boolean(selectedModel?.startsWith("gemini:"));
   const isOpenAISelected = Boolean(selectedModel?.startsWith("openai:"));
   const isCloudSelected = isGeminiSelected || isOpenAISelected;
   const selectedCloudStatus = isOpenAISelected ? openaiStatus : geminiStatus;
   const selectedPrefix = isOpenAISelected ? "openai:" : "gemini:";
   const modelReady = Boolean(
-    selectedModel &&
-      (isPairedLocalModel
+    personalProviderActive ||
+      (selectedModel &&
+      (pairedLocalModelReady
         ? localAIStatus?.connected && localAIStatus.models.some((model) => model.name === selectedModel)
         : isCloudSelected
         ? selectedCloudStatus?.connected && selectedCloudStatus.models.includes(selectedModel.slice(selectedPrefix.length))
-        : aiStatus?.connected && aiStatus.models.some((model) => model.name === selectedModel)),
+        : aiStatus?.connected && aiStatus.models.some((model) => model.name === selectedModel))),
   );
   const selectedModelName = isCloudSelected
     ? selectedModel?.slice(selectedPrefix.length)
@@ -53,16 +61,14 @@ export function ChatPage() {
               <h1 className="font-display text-sm tracking-[0.2em] text-white">AI CORE</h1>
               <span className={`mt-1 block font-mono text-[0.747rem] ${modelReady ? "text-astra-ok" : "text-amber-300"}`}>
                 {modelReady
-                  ? `${isCloudSelected ? `${selectedProviderName} CLOUD MODEL` : ollamaModelLabel} · ${selectedModelName}`
-                  : aiStatus?.connected
-                    ? "OLLAMA CONNECTED · SELECT A MODEL"
-                    : isPairedLocalModel
+                  ? personalProviderActive
+                    ? `${getPersonalProviderName().toUpperCase()} PERSONAL API KEY`
+                    : `${isCloudSelected ? `${selectedProviderName} CLOUD MODEL` : ollamaModelLabel} · ${selectedModelName}`
+                  : isPairedLocalModel
                     ? "PAIRED PC OLLAMA DISCONNECTED"
                     : isCloudSelected && selectedCloudStatus?.configured
                       ? `${selectedProviderName} API UNAVAILABLE`
-                    : online
-                    ? health?.cloud_deployment ? "SELECT A CLOUD MODEL OR CONNECT PC OLLAMA" : "LOCAL MODEL UNAVAILABLE"
-                      : "CONNECTING TO ASTRA"}
+                      : getNoAIModelMessage(aiStatus, Boolean(health?.cloud_deployment), localAIStatus)}
               </span>
             </span>
           </div>
@@ -94,8 +100,8 @@ export function ChatPage() {
               ? selectedCloudStatus?.error ?? `Choose a connected ${selectedProviderName} model in Model settings.`
             : isPairedLocalModel
               ? "The paired PC Ollama is not available. Start the ASTRA companion and keep this browser paired."
-              : health?.cloud_deployment && !aiStatus?.selected_model
-              ? "Choose a connected Gemini/OpenAI model, or select an installed model from your paired PC in Model settings."
+              : !selectedModel
+              ? getNoAIModelMessage(aiStatus, Boolean(health?.cloud_deployment), localAIStatus)
                 : aiStatus?.error ?? `Chat responses need an installed ${health?.cloud_deployment ? "hosted Ollama" : "local Ollama"} model selected in Model settings.`}
           </p>
         ) : null}
@@ -109,12 +115,16 @@ export function ChatPage() {
             </h2>
             <p className="mt-1 text-xs text-astra-muted">
               {messages.length
-                ? isCloudSelected
+                ? personalProviderActive
+                  ? `Your conversation is sent to your personal ${getPersonalProviderName() === "openai" ? "OpenAI" : "Google Gemini"} API key.`
+                  : isCloudSelected
                   ? `Your conversation is sent to ${isOpenAISelected ? "OpenAI" : "Google Gemini"}.`
-                  : isPairedLocalModel ? `Your conversation uses ${selectedModelName} on your paired PC.` : health?.cloud_deployment ? "Your conversation is sent to the configured hosted Ollama server." : "Your local conversation continues here."
-                : isCloudSelected
+                  : pairedLocalModelReady ? `Your conversation uses ${selectedModelName} on your paired PC.` : health?.cloud_deployment ? "Your conversation is sent to the configured hosted Ollama server." : "Your local conversation continues here."
+                : personalProviderActive
+                  ? `Ask your personal ${getPersonalProviderName() === "openai" ? "OpenAI" : "Gemini"} provider anything.`
+                  : isCloudSelected
                   ? `Ask the selected ${isOpenAISelected ? "OpenAI" : "Gemini"} model anything.`
-                  : isPairedLocalModel ? `Ask ${selectedModelName} on your paired PC anything.` : health?.cloud_deployment ? "Ask the selected hosted Ollama model anything." : "Ask the selected local model anything."}
+                  : pairedLocalModelReady ? `Ask ${selectedModelName} on your paired PC anything.` : health?.cloud_deployment ? "Ask the selected hosted Ollama model anything." : "Ask the selected local model anything."}
             </p>
           </div>
           <span className="rounded-full border border-white/10 px-2 py-1 font-mono text-[0.69rem] text-astra-muted">

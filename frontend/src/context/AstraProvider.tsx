@@ -13,6 +13,7 @@ import {
   getTasks,
   getMemories,
   getAIStatus,
+  hasPersonalProviderKey,
   saveSettings,
   saveLocalAICommand,
   saveAIModel,
@@ -49,6 +50,7 @@ import type {
   TaskUpdateInput,
 } from "../types/index.ts";
 import { parseDeviceIntent } from "../lib/deviceIntent.ts";
+import { getDefaultFreeAIModel, getNoAIModelMessage } from "../lib/llmProviders.ts";
 import { notifySuccess } from "../lib/notifications.ts";
 import { launchLocalApplication, openLocalUrl } from "../services/device.ts";
 
@@ -74,6 +76,7 @@ export function AstraProvider({ children }: { children: ReactNode }) {
   const [localSelectedModel, setLocalSelectedModel] = useState(() => sessionStorage.getItem("astra.localAIModel"));
   const [online, setOnline] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [modelSelectionError, setModelSelectionError] = useState<string | null>(null);
   const [activityError, setActivityError] = useState<string | null>(null);
   const [commandError, setCommandError] = useState<string | null>(null);
   const [state, setState] = useState<AssistantState>("idle");
@@ -89,6 +92,7 @@ export function AstraProvider({ children }: { children: ReactNode }) {
   const [tokenVersion, setTokenVersion] = useState(0);
   const activeIdRef = useRef<string | null>(null);
   const idleTimer = useRef<number | null>(null);
+  const autoModelSelectionAttempted = useRef(false);
 
   const loadConversation = useCallback(async (id: string) => {
     const detail = await apiGet<ConversationDetail>(`/api/v1/conversations/${id}`);
@@ -133,6 +137,8 @@ export function AstraProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refreshAI = useCallback(async () => {
+    autoModelSelectionAttempted.current = false;
+    setModelSelectionError(null);
     const [nextAIStatus, deviceAI] = await Promise.all([
       getAIStatus(),
       health?.cloud_deployment && hasLocalDeviceSession() ? getLocalAIStatus() : Promise.resolve(null),
@@ -380,7 +386,22 @@ export function AstraProvider({ children }: { children: ReactNode }) {
           return assistantMessage;
         }
 
-        if (health?.cloud_deployment && hasLocalDeviceSession() && localSelectedModel && localAIStatus?.connected) {
+        if (health?.cloud_deployment && localSelectedModel && !options?.providerKey && !hasPersonalProviderKey() && !aiStatus?.selected_model) {
+          if (!localAIStatus) {
+            throw new Error("The paired PC Ollama status is still loading. Try again in a moment.");
+          }
+          if (!hasLocalDeviceSession() || !localAIStatus.connected || !localAIStatus.models.some((model) => model.name === localSelectedModel)) {
+            throw new Error(`The paired PC Ollama model "${localSelectedModel}" is unavailable. Reconnect the ASTRA companion or select another model in Settings.`);
+          }
+        }
+
+        if (
+          health?.cloud_deployment &&
+          hasLocalDeviceSession() &&
+          localSelectedModel &&
+          localAIStatus?.connected &&
+          localAIStatus.models.some((model) => model.name === localSelectedModel)
+        ) {
           const conversationHistory = [...messages, {
             id: `local-user-${Date.now()}`,
             role: "user",
@@ -410,6 +431,10 @@ export function AstraProvider({ children }: { children: ReactNode }) {
           await refresh();
           idleTimer.current = window.setTimeout(() => setState("idle"), 1600);
           return saved.assistant_message;
+        }
+
+        if (!options?.providerKey && !hasPersonalProviderKey() && !localSelectedModel && !aiStatus?.selected_model) {
+          throw new Error(getNoAIModelMessage(aiStatus, Boolean(health?.cloud_deployment), localAIStatus));
         }
 
         const streamingId = `stream-${Date.now()}`;
@@ -470,7 +495,7 @@ export function AstraProvider({ children }: { children: ReactNode }) {
         return null;
       }
     },
-    [health, localAIStatus, localSelectedModel, messages, refresh],
+    [aiStatus, health, localAIStatus, localSelectedModel, messages, refresh],
   );
 
   const openConversation = useCallback(
@@ -516,6 +541,8 @@ export function AstraProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const selectAIModel = useCallback(async (model: string) => {
+    autoModelSelectionAttempted.current = true;
+    setModelSelectionError(null);
     if (health?.cloud_deployment && localAIStatus?.models.some((item) => item.name === model)) {
       sessionStorage.setItem("astra.localAIModel", model);
       setLocalSelectedModel(model);
@@ -529,7 +556,27 @@ export function AstraProvider({ children }: { children: ReactNode }) {
     await refresh();
   }, [health?.cloud_deployment, localAIStatus, refresh]);
 
+  const attemptAutomaticModelSelection = useCallback((model: string) => {
+    void selectAIModel(model).catch((error: unknown) => {
+      setModelSelectionError(`Automatic selection of free model "${model}" failed: ${describe(error)}`);
+    });
+  }, [selectAIModel]);
+
+  useEffect(() => {
+    if (!aiStatus) return;
+    if (localSelectedModel || aiStatus.selected_model || hasPersonalProviderKey()) return;
+    if (autoModelSelectionAttempted.current) return;
+
+    const model = getDefaultFreeAIModel(aiStatus, localAIStatus);
+    if (!model) return;
+
+    autoModelSelectionAttempted.current = true;
+    attemptAutomaticModelSelection(model);
+  }, [aiStatus, attemptAutomaticModelSelection, localAIStatus, localSelectedModel]);
+
   const clearAIModel = useCallback(async () => {
+    autoModelSelectionAttempted.current = true;
+    setModelSelectionError(null);
     sessionStorage.removeItem("astra.localAIModel");
     setLocalSelectedModel(null);
     setAIStatus(await clearSelectedAIModel());
@@ -538,6 +585,8 @@ export function AstraProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const saveApiToken = useCallback((token: string) => {
+    autoModelSelectionAttempted.current = false;
+    setModelSelectionError(null);
     setApiToken(token);
     setTokenVersion((value) => value + 1);
   }, []);
@@ -596,6 +645,7 @@ export function AstraProvider({ children }: { children: ReactNode }) {
       availableApplications,
       online,
       connectionError,
+      modelSelectionError,
       activityError,
       commandError,
       state,
@@ -636,6 +686,7 @@ export function AstraProvider({ children }: { children: ReactNode }) {
       availableApplications,
       online,
       connectionError,
+      modelSelectionError,
       activityError,
       commandError,
       state,

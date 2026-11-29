@@ -81,6 +81,18 @@ const VERIFIED_FREE_OLLAMA_VOICE_MODELS = new Set([
   "qwen2.5:1.5b",
 ]);
 
+const DEFAULT_FREE_GEMINI_MODELS = [
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+  "gemini-2.0-flash",
+] as const;
+
+const DEFAULT_FREE_OLLAMA_MODELS = [
+  "qwen2.5:3b",
+  "qwen2.5:1.5b",
+  "gemma3:270m-it-qat",
+] as const;
+
 export function isVerifiedFreeOllamaVoiceModel(model: string): boolean {
   return VERIFIED_FREE_OLLAMA_VOICE_MODELS.has(model.toLowerCase());
 }
@@ -95,6 +107,61 @@ export function getCloudModelPricingLabel(provider: "gemini" | "openai", model: 
   return FREE_GEMINI_MODEL_PREFIXES.some((prefix) => normalized === prefix || normalized.startsWith(`${prefix}-`))
     ? "Free tier"
     : "Paid";
+}
+
+export function getDefaultFreeAIModel(
+  aiStatus: AIStatus | null,
+  localAIStatus?: Pick<AIStatus, "connected" | "models"> | null,
+): string | null {
+  if (!aiStatus) return null;
+
+  const geminiModels = aiStatus.gemini?.connected
+    ? aiStatus.gemini.models.filter((model) => getCloudModelPricingLabel("gemini", model) === "Free tier")
+    : [];
+  const preferredGemini = DEFAULT_FREE_GEMINI_MODELS.find((name) => geminiModels.includes(name));
+  if (preferredGemini) return `gemini:${preferredGemini}`;
+  if (geminiModels.length > 0) return `gemini:${geminiModels[0]}`;
+
+  if (localAIStatus?.connected && localAIStatus.models.length > 0) {
+    const installedModels = localAIStatus.models.map((model) => model.name);
+    const preferredOllama = DEFAULT_FREE_OLLAMA_MODELS.find((name) => installedModels.includes(name));
+    return preferredOllama ?? installedModels[0] ?? null;
+  }
+
+  if (!aiStatus.connected) return null;
+  const installedModels = aiStatus.models.map((model) => model.name);
+  const preferredOllama = DEFAULT_FREE_OLLAMA_MODELS.find((name) => installedModels.includes(name));
+  return preferredOllama ?? installedModels[0] ?? null;
+}
+
+export function getNoAIModelMessage(
+  aiStatus: AIStatus | null,
+  cloudDeployment: boolean,
+  localAIStatus?: Pick<AIStatus, "connected" | "models"> | null,
+): string {
+  if (!aiStatus) return "AI provider status is still loading. Try again in a moment.";
+
+  const defaultModel = getDefaultFreeAIModel(aiStatus, localAIStatus);
+  if (defaultModel) {
+    return `ASTRA is selecting the available free model (${defaultModel}). Try again in a moment.`;
+  }
+
+  const issues: string[] = [];
+  if (aiStatus.gemini?.configured && !aiStatus.gemini.connected) {
+    issues.push(`Gemini connection failed: ${aiStatus.gemini.error ?? "the provider is unavailable."}`);
+  } else if (aiStatus.gemini?.connected && aiStatus.gemini.models.length > 0) {
+    issues.push("Gemini is connected, but no returned model is marked free tier.");
+  }
+  if (!aiStatus.connected) {
+    issues.push(`Ollama connection failed: ${aiStatus.error ?? "Ollama is not connected."}`);
+  } else if (aiStatus.models.length === 0) {
+    issues.push("Ollama is connected, but no models are installed.");
+  }
+
+  const setup = cloudDeployment
+    ? "Open Settings to connect a free-tier Gemini model or pair this PC with an installed Ollama model."
+    : "Open Settings to select an installed Ollama model or connect a free-tier Gemini model.";
+  return `No free AI model is currently available. ${issues.join(" ")} ${setup}`;
 }
 
 export function getVoiceModelLanguageInfo(

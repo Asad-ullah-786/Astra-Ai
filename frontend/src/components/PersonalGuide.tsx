@@ -11,9 +11,10 @@ import {
 import { NavLink, useLocation } from "react-router";
 import type { AIStreamEvent } from "../types/index.ts";
 import { createGuidePrompt, getGuideAnswer, getGuidePage, SITE_GUIDE_TOPICS } from "../lib/siteGuide.ts";
-import { streamCommand } from "../services/api.ts";
+import { hasPersonalProviderKey, streamCommand } from "../services/api.ts";
 import { chatWithLocalAI, hasLocalDeviceSession } from "../services/device.ts";
 import { useAstra } from "../hooks/useAstra.ts";
+import { getNoAIModelMessage } from "../lib/llmProviders.ts";
 
 interface GuideMessage {
   id: string;
@@ -53,7 +54,7 @@ function responseLanguage(): string | undefined {
 
 export function PersonalGuide() {
   const location = useLocation();
-  const { health, localAIStatus, localSelectedModel, settings } = useAstra();
+  const { aiStatus, health, localAIStatus, localSelectedModel, settings } = useAstra();
   const page = getGuidePage(location.pathname);
   const [open, setOpen] = useState(false);
   const [question, setQuestion] = useState("");
@@ -118,7 +119,13 @@ export function PersonalGuide() {
     setSending(true);
 
     try {
-      if (health?.cloud_deployment && localSelectedModel && hasLocalDeviceSession() && localAIStatus?.connected) {
+      if (
+        health?.cloud_deployment &&
+        localSelectedModel &&
+        hasLocalDeviceSession() &&
+        localAIStatus?.connected &&
+        localAIStatus.models.some((model) => model.name === localSelectedModel)
+      ) {
         const reply = await chatWithLocalAI(
           localSelectedModel,
           nextMessages
@@ -135,6 +142,22 @@ export function PersonalGuide() {
           ),
         );
         return;
+      }
+
+      const personalProviderAvailable = hasPersonalProviderKey();
+      if (
+        health?.cloud_deployment &&
+        localSelectedModel &&
+        !personalProviderAvailable &&
+        !aiStatus?.selected_model
+      ) {
+        if (!localAIStatus) {
+          throw new Error("The paired PC Ollama status is still loading. Try again in a moment.");
+        }
+        throw new Error(`The paired PC Ollama model "${localSelectedModel}" is unavailable. Reconnect the ASTRA companion or select another model in Settings.`);
+      }
+      if (!personalProviderAvailable && !localSelectedModel && !aiStatus?.selected_model) {
+        throw new Error(getNoAIModelMessage(aiStatus, Boolean(health?.cloud_deployment), localAIStatus));
       }
 
       let receivedMeta = false;
@@ -176,7 +199,7 @@ export function PersonalGuide() {
           entry.id === replyId
             ? {
                 ...entry,
-                content: entry.content || "I couldn't reach the selected AI provider. Check its connection in Settings and try again.",
+                content: entry.content || message,
               }
             : entry,
         ),

@@ -29,12 +29,14 @@ import { Waveform } from "../components/Waveform.tsx";
 import { useAstra } from "../hooks/useAstra.ts";
 import { useClock } from "../hooks/useClock.ts";
 import { isAuthenticationRequired } from "../lib/authState.ts";
+import { getDefaultFreeAIModel, getNoAIModelMessage } from "../lib/llmProviders.ts";
 import { notifySuccess, onSuccessNotification } from "../lib/notifications.ts";
 import {
   apiGet,
   clearPersonalProviderCredentials,
   createGuestSession,
   getApiToken,
+  hasPersonalProviderKey,
 } from "../services/api.ts";
 import type { AssistantState, CommandSendOptions } from "../types/index.ts";
 
@@ -82,6 +84,9 @@ const noAnalyser = () => null;
 export function AppShell() {
   const {
     health,
+    aiStatus,
+    localAIStatus,
+    localSelectedModel,
     online,
     settings,
     modules,
@@ -91,6 +96,7 @@ export function AppShell() {
     commandError,
     sendCommand,
     connectionError,
+    modelSelectionError,
     activityError,
     refresh,
     saveApiToken,
@@ -116,6 +122,14 @@ export function AppShell() {
   const clock = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   const date = now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const pendingTaskCount = tasks.filter((task) => !task.completed).length;
+  const noFreeModelMessage =
+    aiStatus &&
+    !localSelectedModel &&
+    !aiStatus.selected_model &&
+    !hasPersonalProviderKey() &&
+    !getDefaultFreeAIModel(aiStatus, localAIStatus)
+      ? getNoAIModelMessage(aiStatus, Boolean(health?.cloud_deployment), localAIStatus)
+      : null;
   const tokenRequired = isAuthenticationRequired(
     health?.auth_required ?? false,
     Boolean(getApiToken()),
@@ -473,6 +487,13 @@ export function AppShell() {
               <NavLink to="/settings" className="text-xs text-astra-cyan underline">Token settings</NavLink>
             ) : null}
           </section>
+        ) : modelSelectionError &&
+          !hasPersonalProviderKey() &&
+          !localSelectedModel &&
+          !aiStatus?.selected_model ? (
+          <p className="astra-connection-error" role="alert">{modelSelectionError}</p>
+        ) : noFreeModelMessage ? (
+          <p className="astra-connection-error" role="status">{noFreeModelMessage}</p>
         ) : connectionError ? (
           <p className="astra-connection-error" role="alert">{connectionError}</p>
         ) : null}

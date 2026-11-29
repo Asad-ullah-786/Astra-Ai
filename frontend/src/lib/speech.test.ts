@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createSpeechQueue, speakReply } from "./speech.ts";
+import { createSpeechQueue, rankBrowserSpeechVoices, speakReply } from "./speech.ts";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -40,6 +40,32 @@ describe("speech output", () => {
     expect(speechSynthesis.cancel).toHaveBeenCalledOnce();
     expect(speechSynthesis.speak).toHaveBeenCalledOnce();
     expect(utterances[0]).toMatchObject({ text: "السلام علیکم", lang: "ur-PK", voice });
+  });
+
+  it("ranks exact and language-matching browser voices before unrelated voices", () => {
+    const voices = [
+      { name: "English", lang: "en-US", default: true, localService: true, voiceURI: "en" },
+      { name: "Urdu", lang: "ur-PK", default: false, localService: true, voiceURI: "ur" },
+      { name: "Hindi", lang: "hi-IN", default: false, localService: true, voiceURI: "hi" },
+    ] as SpeechSynthesisVoice[];
+
+    expect(rankBrowserSpeechVoices(voices, "ur-PK").map((voice) => voice.voiceURI))
+      .toEqual(["ur", "en", "hi"]);
+    expect(rankBrowserSpeechVoices(voices, "en-GB").map((voice) => voice.voiceURI))
+      .toEqual(["en", "hi", "ur"]);
+  });
+
+  it("uses a specifically selected browser voice for speech output", () => {
+    const english = { name: "English", lang: "en-US", voiceURI: "en" };
+    const urdu = { name: "Urdu", lang: "ur-PK", voiceURI: "ur" };
+    const { speechSynthesis, utterances } = stubSpeech([english, urdu]);
+    const queue = createSpeechQueue("en", "ur");
+    if (!queue) throw new Error("Speech synthesis should be available in the test.");
+    queue.append("السلام علیکم");
+    queue.finish();
+
+    expect(speechSynthesis.speak).toHaveBeenCalledOnce();
+    expect(utterances[0]).toMatchObject({ lang: "ur-PK", voice: urdu });
   });
 
   it("speaks completed sentences while the response is still streaming", () => {

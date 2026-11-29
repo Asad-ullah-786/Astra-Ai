@@ -13,7 +13,12 @@ import { ModuleNotice } from "../components/ModuleNotice.tsx";
 import { Panel } from "../components/Panel.tsx";
 import { notifySuccess } from "../lib/notifications.ts";
 import { useAstra } from "../hooks/useAstra.ts";
-import { createSpeechQueue } from "../lib/speech.ts";
+import {
+  createSpeechQueue,
+  previewBrowserSpeechVoice,
+  rankBrowserSpeechVoices,
+  SPEECH_VOICE_PREFERENCE_KEY,
+} from "../lib/speech.ts";
 import { watchForSpeechPause } from "../lib/voiceSilence.ts";
 import { hasLocalDeviceSession } from "../services/device.ts";
 import {
@@ -72,6 +77,11 @@ export function VoicePage() {
   const [recording, setRecording] = useState(false);
   const [working, setWorking] = useState(false);
   const [speakReplies, setSpeakReplies] = useState(true);
+  const [speechVoices, setSpeechVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [selectedSpeechVoiceURI, setSelectedSpeechVoiceURI] = useState(
+    () => sessionStorage.getItem(SPEECH_VOICE_PREFERENCE_KEY) ?? "",
+  );
+  const [speechVoiceError, setSpeechVoiceError] = useState("");
   const [modelSelectionBusy, setModelSelectionBusy] = useState(false);
   const [modelSelectionError, setModelSelectionError] = useState("");
   const [transcript, setTranscript] = useState("");
@@ -85,6 +95,11 @@ export function VoicePage() {
   const browserRecognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const recognizedTextRef = useRef("");
   const recognitionFailedRef = useRef(false);
+  const selectedSpeechVoiceRef = useRef(selectedSpeechVoiceURI);
+  const preferredVoiceLanguage = language === "auto" ? navigator.language : language;
+  const rankedSpeechVoices = rankBrowserSpeechVoices(speechVoices, preferredVoiceLanguage);
+  const selectedSpeechVoice = rankedSpeechVoices.find((voice) => voice.voiceURI === selectedSpeechVoiceURI)
+    ?? rankedSpeechVoices[0];
   const localPairedChat = Boolean(
     health?.cloud_deployment
       && localSelectedModel
@@ -117,6 +132,27 @@ export function VoicePage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!("speechSynthesis" in window)) return;
+    const synthesis = window.speechSynthesis;
+    const updateVoices = () => {
+      if (active) setSpeechVoices(synthesis.getVoices());
+    };
+    let active = true;
+    updateVoices();
+    synthesis.addEventListener("voiceschanged", updateVoices);
+    return () => {
+      active = false;
+      synthesis.removeEventListener("voiceschanged", updateVoices);
+    };
+  }, []);
+
+  useEffect(() => {
+    selectedSpeechVoiceRef.current = selectedSpeechVoiceURI;
+    if (selectedSpeechVoiceURI) sessionStorage.setItem(SPEECH_VOICE_PREFERENCE_KEY, selectedSpeechVoiceURI);
+    else sessionStorage.removeItem(SPEECH_VOICE_PREFERENCE_KEY);
+  }, [selectedSpeechVoiceURI]);
+
   async function installModel() {
     setWorking(true);
     setError("");
@@ -140,7 +176,9 @@ export function VoicePage() {
     try {
       const result = await transcribeAudio(audio, selectedLanguage);
       setTranscript(result.text);
-      const speechQueue = speakReplies ? createSpeechQueue(result.language) : null;
+      const speechQueue = speakReplies
+        ? createSpeechQueue(result.language, selectedSpeechVoiceRef.current || undefined)
+        : null;
       const reply = await sendCommand(result.text, {
         responseLanguage: result.language,
         onToken: (chunk) => {
@@ -174,7 +212,9 @@ export function VoicePage() {
     setReplyText("");
     setTranscript(text);
     let receivedLocalReply = false;
-    const speechQueue = speakReplies ? createSpeechQueue(responseLanguage) : null;
+    const speechQueue = speakReplies
+      ? createSpeechQueue(responseLanguage, selectedSpeechVoiceRef.current || undefined)
+      : null;
     try {
       const reply = await sendCommand(text, {
         responseLanguage,
@@ -660,32 +700,94 @@ export function VoicePage() {
                     : "Automatic detection supports multilingual speech; select English or Urdu to force recognition."}
                 </span>
               </label>
+            </>
+          )}
 
-              <div className="flex flex-wrap items-center gap-3">
-                <label className="inline-flex w-fit items-center gap-2 text-sm text-astra-muted">
-                  <input
+          <div className="rounded-xl border border-astra-cyan/20 bg-slate-950/45 p-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="inline-flex w-fit items-center gap-2 text-sm text-astra-muted">
+                <input
                     type="checkbox"
                     checked={speakReplies}
                     onChange={(event) => setSpeakReplies(event.target.checked)}
                     disabled={!browserCanSpeak || recording || working}
-                  />
-                  Speak ASTRA replies aloud
-                </label>
-                {speakReplies ? (
-                  <button
+                />
+                Speak ASTRA replies aloud
+              </label>
+              {speakReplies ? (
+                <button
                     type="button"
                     onClick={() => window.speechSynthesis?.cancel()}
                     className="inline-flex w-fit items-center gap-2 text-xs text-astra-cyan hover:text-white"
-                  >
+                >
                     <VolumeX className="size-4" /> STOP SPOKEN REPLY
-                  </button>
+                </button>
+              ) : null}
+            </div>
+            {browserCanSpeak ? (
+              <>
+                <label className="mt-4 flex max-w-xl flex-col gap-1 text-xs text-astra-muted" htmlFor="speech-output-voice">
+                    Browser voice for spoken replies
+                    <select
+                      id="speech-output-voice"
+                      value={speechVoices.some((voice) => voice.voiceURI === selectedSpeechVoiceURI) ? selectedSpeechVoiceURI : ""}
+                      onChange={(event) => {
+                        setSelectedSpeechVoiceURI(event.target.value);
+                        setSpeechVoiceError("");
+                      }}
+                      disabled={recording || working || !speechVoices.length}
+                      className="rounded-lg border border-astra-cyan/25 bg-slate-950/70 px-3 py-2 text-sm text-white outline-none focus:border-astra-cyan disabled:opacity-60"
+                    >
+                      <option value="">
+                        {selectedSpeechVoice
+                          ? `Recommended · ${selectedSpeechVoice.name} (${selectedSpeechVoice.lang})`
+                          : "Use browser's best matching voice"}
+                      </option>
+                      {rankedSpeechVoices.map((voice) => (
+                        <option key={voice.voiceURI} value={voice.voiceURI}>
+                          {voice.name} · {voice.lang}
+                          {voice.voiceURI === rankedSpeechVoices[0]?.voiceURI ? " · Best match" : ""}
+                        </option>
+                      ))}
+                    </select>
+                </label>
+                <div className="mt-3 flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      disabled={!selectedSpeechVoice || recording || working}
+                      onClick={() => {
+                        if (!selectedSpeechVoice) return;
+                        setSpeechVoiceError("");
+                        const preview = selectedSpeechVoice.lang.toLowerCase().startsWith("ur")
+                          ? "السلام علیکم، میں آسٹرا ہوں۔"
+                          : "Hello, I am ASTRA. This is a preview of your selected browser voice.";
+                        if (!previewBrowserSpeechVoice(selectedSpeechVoice, preview)) {
+                          setSpeechVoiceError("This browser cannot preview speech voices.");
+                        }
+                      }}
+                      className="inline-flex items-center gap-2 rounded-lg border border-astra-cyan/40 px-3 py-2 text-xs text-astra-cyan disabled:opacity-50"
+                    >
+                      <Volume2 className="size-4" /> TEST SELECTED VOICE
+                    </button>
+                    <span className="text-xs text-astra-muted">
+                      {speechVoices.length
+                        ? `${speechVoices.length} browser voices · best match for ${preferredVoiceLanguage}`
+                        : "Loading voices from your browser or device…"}
+                    </span>
+                </div>
+                {speechVoices.length > 0 && !rankedSpeechVoices.some(
+                    (voice) => voice.lang.toLowerCase().split("-")[0] === preferredVoiceLanguage.toLowerCase().split("-")[0],
+                ) ? (
+                    <p className="mt-2 text-xs text-amber-200" role="status">
+                      No installed voice matches {preferredVoiceLanguage}; ASTRA will use the browser's closest available voice.
+                    </p>
                 ) : null}
-                {!browserCanSpeak ? (
-                  <p className="text-xs text-astra-muted">Spoken replies are not supported by this browser.</p>
-                ) : null}
-              </div>
-            </>
-          )}
+                {speechVoiceError ? <p className="mt-2 text-xs text-astra-danger" role="alert">{speechVoiceError}</p> : null}
+              </>
+            ) : (
+              <p className="mt-2 text-xs text-astra-muted">Spoken replies and voice previews are not supported by this browser.</p>
+            )}
+          </div>
 
           {recording ? (
             <p className="text-xs text-astra-muted" role="status">

@@ -605,6 +605,7 @@ def test_paired_companion_exposes_local_ollama_models_and_chat(client, monkeypat
     from app.ai.provider import InstalledModel, OllamaProvider
     from app.services.device_bridge import device_bridge
 
+    monkeypatch.setattr("app.api.router.available_applications", lambda: ["code", "settings"])
     installed = [InstalledModel("qwen2.5:1.5b", 986_000_000, "1.5B", None)]
 
     class FakeOllama:
@@ -637,6 +638,10 @@ def test_paired_companion_exposes_local_ollama_models_and_chat(client, monkeypat
     assert status.status_code == 200
     assert status.json()["connected"] is True
     assert status.json()["models"][0]["name"] == "qwen2.5:1.5b"
+
+    applications = client.get("/api/v1/device/applications", headers=headers)
+    assert applications.status_code == 200
+    assert applications.json() == {"applications": ["code", "settings"]}
 
     response = client.post(
         "/api/v1/device/ai/chat",

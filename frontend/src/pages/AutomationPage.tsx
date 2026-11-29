@@ -6,6 +6,11 @@ import { useAstra } from "../hooks/useAstra.ts";
 import { connectLocalDevice, disconnectLocalDevice, hasLocalDeviceSession, openLocalUrl } from "../services/device.ts";
 import { launchApplication } from "../services/api.ts";
 import { captureScreenFrame, downloadBlob } from "../services/screenshot.ts";
+import {
+  canCaptureBrowserScreen,
+  canPreviewBrowserCamera,
+  isMobileBrowser,
+} from "../lib/deviceCapabilities.ts";
 
 const APPLICATIONS = [
   { id: "code", label: "Open Visual Studio Code", icon: Code2 },
@@ -18,7 +23,11 @@ const APPLICATIONS = [
 ] as const;
 
 export function AutomationPage() {
-  const { sendCommand } = useAstra();
+  const { sendCommand, availableApplications } = useAstra();
+  const mobileBrowser = isMobileBrowser(navigator.userAgent);
+  const screenCaptureAvailable = canCaptureBrowserScreen();
+  const cameraPreviewAvailable = canPreviewBrowserCamera();
+  const installedApplications = APPLICATIONS.filter(({ id }) => availableApplications?.includes(id));
   const [working, setWorking] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -162,9 +171,11 @@ export function AutomationPage() {
     <div className="mx-auto flex max-w-4xl flex-col gap-4">
       <Panel title="SAFE WINDOWS QUICK COMMANDS">
         <p className="mb-3 text-sm text-astra-muted">
-          Pair once to open allowlisted apps and public websites directly for up to 12 hours. Disconnect this device to revoke access early. ASTRA never runs arbitrary shell commands.
+          {mobileBrowser
+            ? "Windows app launch controls are hidden on phones because a website cannot inspect or open arbitrary apps installed on your phone. Use ASTRA's browser-based tools below."
+            : "Only applications detected on the connected computer are listed. Pair once to open allowlisted apps and public websites for up to 12 hours. ASTRA never runs arbitrary shell commands."}
         </p>
-        <div className="mb-4 rounded-xl border border-astra-cyan/20 bg-black/20 p-3">
+        {!mobileBrowser ? <div className="mb-4 rounded-xl border border-astra-cyan/20 bg-black/20 p-3">
           <p className="mb-2 text-sm text-white">
             {paired ? "WINDOWS COMPANION PAIRED FOR THIS TAB" : "PAIR THIS BROWSER WITH YOUR WINDOWS COMPANION"}
           </p>
@@ -263,9 +274,9 @@ export function AutomationPage() {
           )}
           {message ? <p className="mt-3 text-sm text-astra-ok" role="status">{message}</p> : null}
           {error ? <p className="mt-3 text-sm text-astra-danger" role="alert">{error}</p> : null}
-        </div>
+        </div> : null}
         <div className="grid gap-2 sm:grid-cols-2">
-          {APPLICATIONS.map(({ id, label, icon: Icon }) => (
+          {!mobileBrowser ? installedApplications.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               type="button"
@@ -276,18 +287,27 @@ export function AutomationPage() {
               <Icon className="size-5 text-astra-cyan" />
               {working === id ? "OPENING..." : label}
             </button>
-          ))}
-          <button
-            type="button"
-            disabled={Boolean(working)}
-            onClick={() => void screenshot()}
-            className="flex items-center gap-3 rounded-xl border border-astra-cyan/20 bg-black/20 p-3 text-left text-sm text-white hover:border-astra-cyan/50 disabled:opacity-50"
-          >
-            <Camera className="size-5 text-astra-cyan" />
-            {working === "screenshot" ? "CAPTURING..." : "Take Screenshot"}
-          </button>
+          )) : null}
+          {screenCaptureAvailable ? (
+            <button
+              type="button"
+              disabled={Boolean(working)}
+              onClick={() => void screenshot()}
+              className="flex items-center gap-3 rounded-xl border border-astra-cyan/20 bg-black/20 p-3 text-left text-sm text-white hover:border-astra-cyan/50 disabled:opacity-50"
+            >
+              <Camera className="size-5 text-astra-cyan" />
+              {working === "screenshot" ? "CAPTURING..." : "Take Screenshot"}
+            </button>
+          ) : null}
+          {!mobileBrowser && !installedApplications.length ? (
+            <p className="text-xs text-astra-muted">
+              {availableApplications === null
+                ? "Checking which apps are available on this computer…"
+                : "No supported Windows applications were detected on this computer."}
+            </p>
+          ) : null}
         </div>
-        <form
+        {!mobileBrowser ? <form
           className="mt-4 flex flex-col gap-2 sm:flex-row"
           onSubmit={(event) => {
             event.preventDefault();
@@ -324,10 +344,12 @@ export function AutomationPage() {
           >
             {working === "browser" ? "OPENING..." : "OPEN WEBSITE"}
           </button>
-        </form>
-        <p className="mt-3 text-xs text-astra-muted">
-          Screenshot capture uses the browser's screen-share picker; choose what to capture, and ASTRA saves one frame locally.
-        </p>
+        </form> : null}
+        {screenCaptureAvailable ? (
+          <p className="mt-3 text-xs text-astra-muted">
+            Screen capture uses your browser's screen-share picker; choose what to capture, and ASTRA saves one frame locally.
+          </p>
+        ) : null}
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="rounded-xl border border-astra-cyan/20 bg-black/20 p-3">
             <label className="flex items-center gap-2 text-sm text-white" htmlFor="device-text-file">
@@ -354,23 +376,25 @@ export function AutomationPage() {
               Only a file you select is read (up to 100 KB). ASTRA asks before sending the contents to chat.
             </p>
           </div>
-          <div className="rounded-xl border border-astra-cyan/20 bg-black/20 p-3">
-            {cameraStream ? (
-              <video ref={videoRef} autoPlay muted playsInline className="mb-2 max-h-40 w-full rounded-lg bg-black" aria-label="Local camera preview" />
-            ) : null}
-            <button
-              type="button"
-              disabled={Boolean(working)}
-              onClick={() => void toggleCamera()}
-              className="inline-flex items-center gap-2 rounded-lg border border-astra-cyan/40 px-3 py-2 text-xs text-astra-cyan disabled:opacity-50"
-            >
-              {cameraStream ? <VideoOff className="size-4" /> : <Video className="size-4" />}
-              {cameraStream ? "STOP CAMERA" : "PREVIEW CAMERA"}
-            </button>
-            <p className="mt-2 text-xs leading-5 text-astra-muted">
-              The browser asks for camera permission. Preview stays in this tab and is not sent to AI.
-            </p>
-          </div>
+          {cameraPreviewAvailable ? (
+            <div className="rounded-xl border border-astra-cyan/20 bg-black/20 p-3">
+              {cameraStream ? (
+                <video ref={videoRef} autoPlay muted playsInline className="mb-2 max-h-40 w-full rounded-lg bg-black" aria-label="Local camera preview" />
+              ) : null}
+              <button
+                type="button"
+                disabled={Boolean(working)}
+                onClick={() => void toggleCamera()}
+                className="inline-flex items-center gap-2 rounded-lg border border-astra-cyan/40 px-3 py-2 text-xs text-astra-cyan disabled:opacity-50"
+              >
+                {cameraStream ? <VideoOff className="size-4" /> : <Video className="size-4" />}
+                {cameraStream ? "STOP CAMERA" : "PREVIEW CAMERA"}
+              </button>
+              <p className="mt-2 text-xs leading-5 text-astra-muted">
+                The browser asks for camera permission. Preview stays in this tab and is not sent to AI.
+              </p>
+            </div>
+          ) : null}
         </div>
         <p className="mt-3 text-xs leading-5 text-astra-muted">
           Not available yet: arbitrary webpage clicking, unattended keyboard/mouse sequences, camera uploads to AI, and changing Windows system settings.

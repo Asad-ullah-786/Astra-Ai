@@ -114,6 +114,11 @@ export function getLocalAIClients(): Promise<Record<string, boolean>> {
   return localRequest<Record<string, boolean>>("/api/v1/device/clients");
 }
 
+export async function getLocalDeviceApplications(): Promise<string[]> {
+  const response = await localRequest<{ applications: string[] }>("/api/v1/device/applications");
+  return response.applications;
+}
+
 export function getLocalAIStatus(): Promise<DeviceAIStatus> {
   return localRequest<DeviceAIStatus>("/api/v1/device/ai");
 }

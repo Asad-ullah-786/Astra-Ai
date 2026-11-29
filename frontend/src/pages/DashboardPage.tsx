@@ -15,7 +15,6 @@ import {
   Code2,
   Cpu,
   Database,
-  Github,
   ExternalLink,
   FileText,
   FolderOpen,
@@ -49,6 +48,7 @@ import { launchApplication } from "../services/api.ts";
 import { captureScreenFrame, downloadBlob } from "../services/screenshot.ts";
 import { getMissionStatus, getTimelineTasks, type MissionRange } from "../lib/mission.ts";
 import { getLLMStatusCards, getLocalModelOverviewCards } from "../lib/llmProviders.ts";
+import { canCaptureBrowserScreen, isMobileBrowser } from "../lib/deviceCapabilities.ts";
 import type { ActivityItem, LocalApplication, ModuleInfo } from "../types/index.ts";
 
 const AGENT_MODULES = [
@@ -231,8 +231,9 @@ function QuickAction({
 }
 
 export function DashboardPage() {
-  const { health, stats, conversations, messages, activities, activityError, modules, aiStatus, localAIStatus, localSelectedModel, localClientAvailability, state, tasks, memories } = useAstra();
+  const { health, stats, conversations, messages, activities, activityError, modules, aiStatus, localAIStatus, localSelectedModel, localClientAvailability, availableApplications, state, tasks, memories } = useAstra();
   const navigate = useNavigate();
+  const mobileBrowser = isMobileBrowser(navigator.userAgent);
   const dashboardAIStatus = aiStatus
     ? {
         ...aiStatus,
@@ -497,42 +498,50 @@ export function DashboardPage() {
           <QuickExternalLink href="/skills" label="Open Tools & Skills" icon={Wrench} />
           <QuickExternalLink href="/activity" label="View Activity" icon={Activity} />
           <QuickExternalLink href="/settings" label="Open Settings" icon={Settings} />
-          {health?.cloud_deployment ? (
+          {!mobileBrowser ? (
             <>
-              <QuickExternalLink href="/automation" label="Pair Local Device" icon={PlugZap} />
-              <QuickAction label={workingAction === "code" ? "Opening VS Code..." : "Open VS Code"} icon={Code2} disabled={Boolean(workingAction)} onClick={() => void launch("code")} />
-              <QuickAction label={workingAction === "cursor" ? "Opening Cursor..." : "Open Cursor"} icon={MousePointer2} disabled={Boolean(workingAction)} onClick={() => void launch("cursor")} />
-              <QuickAction label={workingAction === "chrome" ? "Opening Chrome..." : "Open Chrome"} icon={Chrome} disabled={Boolean(workingAction)} onClick={() => void launch("chrome")} />
-              <QuickAction label={workingAction === "settings" ? "Opening Settings..." : "Open Windows Settings"} icon={Settings2} disabled={Boolean(workingAction)} onClick={() => void launch("settings")} />
-              <QuickAction label={workingAction === "notepad" ? "Opening Notepad..." : "Open Notepad"} icon={FileText} disabled={Boolean(workingAction)} onClick={() => void launch("notepad")} />
-              <QuickAction label={workingAction === "calculator" ? "Opening Calculator..." : "Open Calculator"} icon={Calculator} disabled={Boolean(workingAction)} onClick={() => void launch("calculator")} />
-              <QuickAction label={workingAction === "explorer" ? "Opening File Explorer..." : "Open File Explorer"} icon={FolderOpen} disabled={Boolean(workingAction)} onClick={() => void launch("explorer")} />
-              <QuickExternalLink href="https://github.com/" label="Open GitHub" icon={Github} />
-              <QuickAction
-                label={workingAction === "screenshot" ? "Choosing Screen..." : "Share Screen"}
-                icon={Camera}
-                disabled={Boolean(workingAction)}
-                onClick={() => void takeScreenshot()}
+              <QuickExternalLink
+                href="/automation"
+                label={health?.cloud_deployment ? "Pair Local Device" : "Manage Device"}
+                icon={PlugZap}
               />
+              {availableApplications?.includes("code") ? (
+                <QuickAction label={workingAction === "code" ? "Opening VS Code..." : "Open VS Code"} icon={Code2} disabled={Boolean(workingAction)} onClick={() => void launch("code")} />
+              ) : null}
+              {availableApplications?.includes("cursor") ? (
+                <QuickAction label={workingAction === "cursor" ? "Opening Cursor..." : "Open Cursor"} icon={MousePointer2} disabled={Boolean(workingAction)} onClick={() => void launch("cursor")} />
+              ) : null}
+              {availableApplications?.includes("chrome") ? (
+                <QuickAction label={workingAction === "chrome" ? "Opening Chrome..." : "Open Chrome"} icon={Chrome} disabled={Boolean(workingAction)} onClick={() => void launch("chrome")} />
+              ) : null}
+              {availableApplications?.includes("settings") ? (
+                <QuickAction label={workingAction === "settings" ? "Opening Settings..." : "Open Windows Settings"} icon={Settings2} disabled={Boolean(workingAction)} onClick={() => void launch("settings")} />
+              ) : null}
+              {availableApplications?.includes("notepad") ? (
+                <QuickAction label={workingAction === "notepad" ? "Opening Notepad..." : "Open Notepad"} icon={FileText} disabled={Boolean(workingAction)} onClick={() => void launch("notepad")} />
+              ) : null}
+              {availableApplications?.includes("calculator") ? (
+                <QuickAction label={workingAction === "calculator" ? "Opening Calculator..." : "Open Calculator"} icon={Calculator} disabled={Boolean(workingAction)} onClick={() => void launch("calculator")} />
+              ) : null}
+              {availableApplications?.includes("explorer") ? (
+                <QuickAction label={workingAction === "explorer" ? "Opening File Explorer..." : "Open File Explorer"} icon={FolderOpen} disabled={Boolean(workingAction)} onClick={() => void launch("explorer")} />
+              ) : null}
+              {canCaptureBrowserScreen() ? (
+                <QuickAction
+                  label={workingAction === "screenshot" ? "Choosing Screen..." : "Share Screen"}
+                  icon={Camera}
+                  disabled={Boolean(workingAction)}
+                  onClick={() => void takeScreenshot()}
+                />
+              ) : null}
+              {availableApplications !== null && availableApplications.length === 0 ? (
+                <p className="text-xs text-astra-muted">No supported desktop apps detected on this device.</p>
+              ) : null}
             </>
           ) : (
-            <>
-              <QuickAction label={workingAction === "code" ? "Opening VS Code..." : "Open VS Code"} icon={Code2} disabled={Boolean(workingAction)} onClick={() => void launch("code")} />
-              <QuickAction label={workingAction === "cursor" ? "Opening Cursor..." : "Open Cursor"} icon={MousePointer2} disabled={Boolean(workingAction)} onClick={() => void launch("cursor")} />
-              <QuickAction label={workingAction === "chrome" ? "Opening Chrome..." : "Open Chrome"} icon={Chrome} disabled={Boolean(workingAction)} onClick={() => void launch("chrome")} />
-              <QuickAction label={workingAction === "settings" ? "Opening Settings..." : "Open Windows Settings"} icon={Settings2} disabled={Boolean(workingAction)} onClick={() => void launch("settings")} />
-              <QuickAction label={workingAction === "notepad" ? "Opening Notepad..." : "Open Notepad"} icon={FileText} disabled={Boolean(workingAction)} onClick={() => void launch("notepad")} />
-              <QuickAction label={workingAction === "calculator" ? "Opening Calculator..." : "Open Calculator"} icon={Calculator} disabled={Boolean(workingAction)} onClick={() => void launch("calculator")} />
-              <QuickAction label={workingAction === "explorer" ? "Opening File Explorer..." : "Open File Explorer"} icon={FolderOpen} disabled={Boolean(workingAction)} onClick={() => void launch("explorer")} />
-              <QuickExternalLink href="/automation" label="Manage Device" icon={PlugZap} />
-              <QuickExternalLink href="https://github.com/" label="Open GitHub" icon={Github} />
-              <QuickAction
-                label={workingAction === "screenshot" ? "Capturing..." : "Take Screenshot"}
-                icon={Camera}
-                disabled={Boolean(workingAction)}
-                onClick={() => void takeScreenshot()}
-              />
-            </>
+            <p className="text-xs text-astra-muted">
+              Desktop app controls are hidden on mobile. Chat, voice, tasks, and browser-supported tools remain available.
+            </p>
           )}
           {actionError ? (
             <p className="text-xs text-astra-danger" role="alert">

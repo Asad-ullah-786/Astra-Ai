@@ -391,6 +391,14 @@ async def local_device_clients(request: Request) -> dict[str, bool]:
     return available_ai_clients()
 
 
+@api_router.get("/device/applications")
+async def local_device_applications(request: Request) -> dict[str, list[str]]:
+    if get_settings().is_vercel_deployment:
+        raise HTTPException(status_code=404, detail="Application availability is available only through the local companion.")
+    _require_local_device_request(request)
+    return {"applications": available_applications()}
+
+
 @api_router.get("/device/ai")
 async def local_device_ai(request: Request) -> dict[str, object]:
     if get_settings().is_vercel_deployment:

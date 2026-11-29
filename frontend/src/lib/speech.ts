@@ -4,9 +4,31 @@ export interface SpeechQueue {
   cancel: () => void;
 }
 
+export const SPEECH_VOICE_PREFERENCE_KEY = "astra.speechVoiceURI";
+
 const PARTIAL_SPEECH_DELAY_MS = 450;
 const PARTIAL_SPEECH_MIN_CHARS = 32;
 const PARTIAL_SPEECH_MAX_CHARS = 72;
+
+export function rankBrowserSpeechVoices(
+  voices: SpeechSynthesisVoice[],
+  preferredLanguage: string,
+): SpeechSynthesisVoice[] {
+  const preferred = preferredLanguage.trim().toLowerCase().replaceAll("_", "-");
+  const languageCode = preferred.split("-")[0];
+  return [...voices].sort((left, right) => {
+    const score = (voice: SpeechSynthesisVoice) => {
+      const voiceLanguage = voice.lang.toLowerCase().replaceAll("_", "-");
+      if (voiceLanguage === preferred) return 0;
+      if (voiceLanguage.split("-")[0] === languageCode) return 1;
+      if (voice.default) return 2;
+      return 3;
+    };
+    return score(left) - score(right)
+      || Number(right.localService) - Number(left.localService)
+      || left.name.localeCompare(right.name);
+  });
+}
 
 function speechLanguageTag(detectedLanguage: string): string {
   const language = detectedLanguage.trim().toLowerCase();
@@ -17,12 +39,11 @@ function speechLanguageTag(detectedLanguage: string): string {
   return language;
 }
 
-export function createSpeechQueue(detectedLanguage = "en"): SpeechQueue | null {
+export function createSpeechQueue(detectedLanguage = "en", preferredVoiceURI?: string): SpeechQueue | null {
   if (!("speechSynthesis" in window)) return null;
 
   const synthesis = window.speechSynthesis;
   const language = speechLanguageTag(detectedLanguage);
-  const languageCode = language.split("-")[0];
   synthesis.cancel();
 
   let pending = "";
@@ -31,10 +52,12 @@ export function createSpeechQueue(detectedLanguage = "en"): SpeechQueue | null {
 
   function speak(text: string) {
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = language;
-    const voice = synthesis
-      .getVoices()
-      .find((item) => item.lang.toLowerCase().startsWith(`${languageCode}-`) || item.lang.toLowerCase() === languageCode);
+    const voices = synthesis.getVoices();
+    const selectedVoice = preferredVoiceURI
+      ? voices.find((voice) => voice.voiceURI === preferredVoiceURI)
+      : undefined;
+    const voice = selectedVoice ?? rankBrowserSpeechVoices(voices, language)[0];
+    utterance.lang = voice?.lang ?? language;
     if (voice) utterance.voice = voice;
     synthesis.speak(utterance);
   }
@@ -112,5 +135,16 @@ export function speakReply(text: string, detectedLanguage = "en"): boolean {
   if (!queue) return false;
   queue.append(text);
   queue.finish();
+  return true;
+}
+
+export function previewBrowserSpeechVoice(voice: SpeechSynthesisVoice, text: string): boolean {
+  if (!("speechSynthesis" in window)) return false;
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.voice = voice;
+  utterance.lang = voice.lang;
+  utterance.rate = 0.9;
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(utterance);
   return true;
 }

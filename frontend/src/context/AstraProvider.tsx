@@ -26,6 +26,7 @@ import {
   chatWithLocalAI,
   getLocalAIClients,
   getLocalAIStatus,
+  getLocalDeviceApplications,
   getLocalSystemSnapshot,
   hasLocalDeviceSession,
 } from "../services/device.ts";
@@ -69,6 +70,7 @@ export function AstraProvider({ children }: { children: ReactNode }) {
   const [aiStatus, setAIStatus] = useState<AIStatus | null>(null);
   const [localClientAvailability, setLocalClientAvailability] = useState<Record<string, boolean> | null>(null);
   const [localAIStatus, setLocalAIStatus] = useState<Awaited<ReturnType<typeof getLocalAIStatus>> | null>(null);
+  const [availableApplications, setAvailableApplications] = useState<string[] | null>(null);
   const [localSelectedModel, setLocalSelectedModel] = useState(() => sessionStorage.getItem("astra.localAIModel"));
   const [online, setOnline] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
@@ -158,29 +160,36 @@ export function AstraProvider({ children }: { children: ReactNode }) {
         try {
           if (nextHealth.cloud_deployment) {
             if (hasLocalDeviceSession()) {
-              const [localStats, localClients, deviceAI] = await Promise.all([
+              const [localStats, localClients, deviceAI, deviceApplications] = await Promise.all([
                 getLocalSystemSnapshot(),
                 getLocalAIClients(),
                 getLocalAIStatus(),
+                getLocalDeviceApplications(),
               ]);
               if (!stopped) {
                 setStats(localStats);
                 setLocalClientAvailability(localClients);
                 setLocalAIStatus(deviceAI);
+                setAvailableApplications(deviceApplications);
               }
             } else {
               if (!stopped) {
                 setStats(null);
                 setLocalClientAvailability(null);
                 setLocalAIStatus(null);
+                setAvailableApplications(null);
               }
             }
           } else {
-            const nextStats = await apiGet<SystemSnapshot>("/api/v1/system");
+            const [nextStats, nextApplications] = await Promise.all([
+              apiGet<SystemSnapshot>("/api/v1/system"),
+              apiGet<string[]>("/api/v1/automation/status"),
+            ]);
             if (!stopped) {
               setStats(nextStats);
               setLocalClientAvailability(null);
               setLocalAIStatus(null);
+              setAvailableApplications(nextApplications);
             }
           }
           if (!stopped) {
@@ -196,6 +205,7 @@ export function AstraProvider({ children }: { children: ReactNode }) {
             setStats(null);
             setLocalClientAvailability(null);
             setLocalAIStatus(null);
+            setAvailableApplications(null);
             setConnectionError(
               nextHealth.cloud_deployment
                 ? "Start and pair the local ASTRA companion to view this device's CPU, RAM, and disk."
@@ -215,6 +225,7 @@ export function AstraProvider({ children }: { children: ReactNode }) {
           wasOnline = false;
           setOnline(false);
           setHealth(null);
+          setAvailableApplications(null);
           setConnectionError(describe(error));
         }
       }
@@ -581,6 +592,7 @@ export function AstraProvider({ children }: { children: ReactNode }) {
       localAIStatus,
       localSelectedModel,
       localClientAvailability,
+      availableApplications,
       online,
       connectionError,
       activityError,
@@ -620,6 +632,7 @@ export function AstraProvider({ children }: { children: ReactNode }) {
       localAIStatus,
       localSelectedModel,
       localClientAvailability,
+      availableApplications,
       online,
       connectionError,
       activityError,

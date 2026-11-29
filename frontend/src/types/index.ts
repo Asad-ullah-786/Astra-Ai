@@ -206,6 +206,7 @@ export interface AstraContextValue {
   localAIStatus: { connected: boolean; models: InstalledModel[]; error: string | null } | null;
   localSelectedModel: string | null;
   localClientAvailability: Record<string, boolean> | null;
+  availableApplications: string[] | null;
   online: boolean;
   connectionError: string | null;
   activityError: string | null;

@@ -291,6 +291,7 @@ export function DashboardPage() {
         cursor: "Cursor",
         chrome: "Google Chrome",
         settings: "Windows Settings",
+        control_panel: "Windows Control Panel",
         notepad: "Notepad",
         calculator: "Calculator",
         explorer: "File Explorer",
@@ -518,6 +519,9 @@ export function DashboardPage() {
               ) : null}
               {localDevicePaired && availableApplications?.includes("settings") ? (
                 <QuickAction label={workingAction === "settings" ? "Opening Settings..." : "Open Windows Settings"} icon={Settings2} disabled={Boolean(workingAction)} onClick={() => void launch("settings")} />
+              ) : null}
+              {localDevicePaired && availableApplications?.includes("control_panel") ? (
+                <QuickAction label={workingAction === "control_panel" ? "Opening Control Panel..." : "Open Windows Control Panel"} icon={Settings2} disabled={Boolean(workingAction)} onClick={() => void launch("control_panel")} />
               ) : null}
               {localDevicePaired && availableApplications?.includes("notepad") ? (
                 <QuickAction label={workingAction === "notepad" ? "Opening Notepad..." : "Open Notepad"} icon={FileText} disabled={Boolean(workingAction)} onClick={() => void launch("notepad")} />

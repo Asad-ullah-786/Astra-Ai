@@ -14,6 +14,7 @@ APPLICATION_LABELS = {
     "cursor": "Cursor",
     "chrome": "Google Chrome",
     "settings": "Windows Settings",
+    "control_panel": "Windows Control Panel",
     "notepad": "Notepad",
     "calculator": "Calculator",
     "explorer": "File Explorer",
@@ -30,6 +31,7 @@ def _application_path(application: str) -> str:
         "code": "code",
         "cursor": "cursor",
         "chrome": "chrome",
+        "control_panel": "control",
         "notepad": "notepad",
         "calculator": "calc",
         "explorer": "explorer",
@@ -48,6 +50,7 @@ def _application_path(application: str) -> str:
         "code": (Path("Programs/Microsoft VS Code/Code.exe"), Path("Microsoft VS Code/Code.exe")),
         "cursor": (Path("Programs/Cursor/Cursor.exe"), Path("Cursor/Cursor.exe")),
         "chrome": (Path("Google/Chrome/Application/chrome.exe"),),
+        "control_panel": (Path("System32/control.exe"),),
         "notepad": (Path("System32/notepad.exe"),),
         "calculator": (Path("System32/calc.exe"),),
         "explorer": (Path("explorer.exe"), Path("System32/explorer.exe")),
@@ -82,7 +85,7 @@ def available_applications() -> list[str]:
     if sys.platform != "win32":
         return []
     available = ["settings"]
-    for application in ("code", "cursor", "chrome", "notepad", "calculator", "explorer"):
+    for application in ("code", "cursor", "chrome", "control_panel", "notepad", "calculator", "explorer"):
         try:
             _application_path(application)
         except AutomationError:

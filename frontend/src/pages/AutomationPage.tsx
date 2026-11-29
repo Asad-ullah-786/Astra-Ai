@@ -17,6 +17,7 @@ const APPLICATIONS = [
   { id: "cursor", label: "Open Cursor", icon: MousePointer2 },
   { id: "chrome", label: "Open Google Chrome", icon: Chrome },
   { id: "settings", label: "Open Windows Settings", icon: Settings2 },
+  { id: "control_panel", label: "Open Windows Control Panel", icon: Settings2 },
   { id: "notepad", label: "Open Notepad", icon: FileText },
   { id: "calculator", label: "Open Calculator", icon: Calculator },
   { id: "explorer", label: "Open File Explorer", icon: FolderOpen },

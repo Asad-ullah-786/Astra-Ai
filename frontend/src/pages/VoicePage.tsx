@@ -893,6 +893,7 @@ export function VoicePage() {
             ["cursor", "Cursor"],
             ["chrome", "Chrome"],
             ["settings", "Windows Settings"],
+            ["control_panel", "Windows Control Panel (say Control Center)"],
             ["notepad", "Notepad"],
             ["calculator", "Calculator"],
             ["explorer", "File Explorer"],

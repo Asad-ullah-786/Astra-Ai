@@ -526,7 +526,7 @@ def test_allowlisted_automation_launch(client, monkeypatch):
     )
     assert repeated_launch.status_code == 200
     assert repeated_launch.json() == {"action": "launch_app", "message": "Opened code."}
-    for application in ("notepad", "calculator", "explorer"):
+    for application in ("notepad", "calculator", "explorer", "control_panel"):
         automation_response = client.post(
             "/api/v1/automation/launch",
             json={"application": application},
@@ -582,6 +582,8 @@ def test_allowlisted_automation_launch(client, monkeypatch):
         "calculator",
         "explorer",
         "explorer",
+        "control_panel",
+        "control_panel",
     ]
     client.delete("/api/v1/device/session", headers=device_headers)
     assert client.post(

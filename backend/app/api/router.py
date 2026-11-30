@@ -75,8 +75,10 @@ from app.services.ai_clients import available_ai_clients
 from app.services.automation import APPLICATION_LABELS, AutomationError, available_applications
 from app.services.chat import (
     delete_conversation,
+    get_model_fallback_candidates,
     get_conversation,
     handle_command,
+    is_retryable_model_error,
     language_instruction,
     list_conversations,
     prepare_stream_command,
@@ -1010,6 +1012,7 @@ async def stream_command(
     session: AsyncSession = Depends(get_session),
 ) -> StreamingResponse:
     provider_key, provider_name = _personal_provider_credentials(provider_key, provider_name)
+    initial_selected_model = await read_ai_model(session, user_id)
     reserved = bool(user_id and get_settings().is_vercel_deployment and not provider_key)
     if reserved and not await reserve_shared_message(session, user_id):
         raise HTTPException(
@@ -1043,6 +1046,7 @@ async def stream_command(
         return f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
 
     async def generate():
+        nonlocal model
         completed = False
         yield event(
             {
@@ -1052,30 +1056,82 @@ async def stream_command(
                 "user_message": _message(user_message).model_dump(mode="json"),
             }
         )
-        chunks: list[str] = []
+        fallback_candidates = None
+        fallback_lookup_errors: list[str] = []
+        attempted_models = {model.name}
+        original_error: AIProviderError | None = None
+        last_error: AIProviderError | None = None
+        fallback_used = False
         try:
-            async for chunk in model.stream(history):
-                chunks.append(chunk)
-                yield event({"type": "token", "content": chunk})
-            if not chunks:
-                raise AIProviderError("Ollama completed without returning a reply.")
-            provider_name = (
-                "local AI"
-                if model.name.startswith("ollama:")
-                else "Gemini"
-                if model.name.startswith("gemini:")
-                else "OpenAI"
-            )
-            assistant_message = await save_streamed_reply(
-                session,
-                conversation,
-                "".join(chunks),
-                provider_name,
-            )
-            completed = True
-            yield event({"type": "done", "assistant_message": _message(assistant_message).model_dump(mode="json")})
-        except AIProviderError as exc:
-            yield event({"type": "error", "message": str(exc)})
+            while True:
+                chunks: list[str] = []
+                try:
+                    async for chunk in model.stream(history):
+                        chunks.append(chunk)
+                        yield event({"type": "token", "content": chunk})
+                    if not chunks:
+                        raise AIProviderError("The AI model completed without returning a reply.")
+
+                    fallback_selection_saved = False
+                    if fallback_used:
+                        selected_model = model.model if isinstance(model, OllamaProvider) else model.name
+                        if await read_ai_model(session, user_id) == initial_selected_model:
+                            await write_ai_model(session, selected_model, user_id)
+                            fallback_selection_saved = True
+
+                    provider_label = (
+                        "local AI"
+                        if model.name.startswith("ollama:")
+                        else "Gemini"
+                        if model.name.startswith("gemini:")
+                        else "OpenAI"
+                    )
+                    assistant_message = await save_streamed_reply(
+                        session,
+                        conversation,
+                        "".join(chunks),
+                        provider_label,
+                    )
+                    completed = True
+                    if fallback_used:
+                        yield event({
+                            "type": "model_fallback",
+                            "model": model.model if isinstance(model, OllamaProvider) else model.name,
+                            "selected": fallback_selection_saved,
+                        })
+                    yield event({"type": "done", "assistant_message": _message(assistant_message).model_dump(mode="json")})
+                    break
+                except AIProviderError as exc:
+                    if original_error is None:
+                        original_error = exc
+                    last_error = exc
+                    if chunks or not is_retryable_model_error(exc):
+                        message = str(exc)
+                        if fallback_used and original_error != exc:
+                            message = f"{original_error} Automatic fallback also failed: {exc}"
+                        yield event({"type": "error", "message": message})
+                        break
+                    if fallback_candidates is None:
+                        fallback_candidates, fallback_lookup_errors = await get_model_fallback_candidates(
+                            model,
+                            provider_key,
+                            provider_name,
+                        )
+                    next_model = next(
+                        (candidate for candidate in fallback_candidates if candidate.name not in attempted_models),
+                        None,
+                    )
+                    if next_model is None:
+                        message = str(original_error)
+                        if last_error != original_error:
+                            message += f" Automatic fallback also failed: {last_error}"
+                        if fallback_lookup_errors:
+                            message += f" Could not check all fallback models: {' '.join(fallback_lookup_errors)}"
+                        yield event({"type": "error", "message": message})
+                        break
+                    model = next_model
+                    attempted_models.add(model.name)
+                    fallback_used = True
         except Exception:
             logger.exception("Unexpected error while streaming an AI response")
             yield event({"type": "error", "message": "ASTRA could not complete the AI response. Check the backend log."})

@@ -5183,6 +5183,54 @@ button.llm-model:not(:disabled):focus-visible {
   border: 1px solid rgba(111, 234, 255, 0.42);
   border-radius: 50%;
   background: rgba(0, 150, 210, 0.2);
+  animation: astra-guide-bot-float 3.2s ease-in-out infinite, astra-guide-bot-glow 2.6s ease-in-out infinite;
+}
+
+.astra-guide-launcher-bot::before,
+.astra-guide-launcher-bot::after {
+  position: absolute;
+  border-radius: 50%;
+  content: "";
+  pointer-events: none;
+}
+
+.astra-guide-launcher-bot::before {
+  inset: -0.28rem;
+  border: 1px solid rgba(89, 226, 255, 0.58);
+  animation: astra-guide-bot-pulse 2.8s ease-in-out infinite;
+}
+
+.astra-guide-launcher-bot::after {
+  inset: -0.17rem;
+  border: 1px solid transparent;
+  border-top-color: #9af4ff;
+  border-right-color: rgba(84, 208, 255, 0.62);
+  opacity: 0.82;
+  animation: astra-guide-bot-orbit 4.8s linear infinite;
+}
+
+.astra-guide-launcher-bot .astra-guide-robot-antenna i {
+  animation: astra-guide-bot-signal 1.8s ease-in-out infinite alternate;
+}
+
+.astra-guide-launcher-bot .astra-guide-robot-face > i {
+  animation: astra-guide-bot-blink 4.8s ease-in-out infinite, astra-guide-bot-eye-glow 2.4s ease-in-out infinite alternate;
+}
+
+.astra-guide-launcher-bot .astra-guide-robot-face > i:last-child {
+  animation-delay: 0.12s, 0.55s;
+}
+
+.astra-guide-launcher-bot.is-open::after {
+  animation-duration: 2s;
+}
+
+.astra-guide-launcher-bot.is-thinking::before {
+  animation-duration: 0.8s;
+}
+
+.astra-guide-launcher-bot.is-thinking::after {
+  animation-duration: 1s;
 }
 
 .astra-guide-avatar {
@@ -5325,6 +5373,35 @@ button.llm-model:not(:disabled):focus-visible {
 @keyframes astra-guide-bot-talking {
   from { transform: translateX(-50%) scaleX(0.6); }
   to { transform: translateX(-50%) scaleX(1.35); }
+}
+
+@keyframes astra-guide-bot-glow {
+  0%, 100% { filter: brightness(0.92) drop-shadow(0 0 2px rgba(48, 204, 255, 0.35)); }
+  50% { filter: brightness(1.16) drop-shadow(0 0 10px rgba(48, 204, 255, 0.72)); }
+}
+
+@keyframes astra-guide-bot-pulse {
+  0%, 100% { opacity: 0.32; transform: scale(0.9); }
+  50% { opacity: 0.88; transform: scale(1.05); }
+}
+
+@keyframes astra-guide-bot-orbit {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes astra-guide-bot-eye-glow {
+  from { background: #75dff8; box-shadow: 0 0 4px rgba(87, 231, 255, 0.52); }
+  to { background: #c1fbff; box-shadow: 0 0 10px rgba(87, 231, 255, 1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .astra-guide-robot,
+  .astra-guide-launcher-bot::before,
+  .astra-guide-launcher-bot::after,
+  .astra-guide-launcher-bot .astra-guide-robot-antenna i,
+  .astra-guide-launcher-bot .astra-guide-robot-face > i {
+    animation: none;
+  }
 }
 
 .astra-guide-launcher > span:last-child {

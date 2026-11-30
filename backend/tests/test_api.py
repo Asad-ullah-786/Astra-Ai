@@ -911,6 +911,89 @@ def test_gemini_model_selection_and_chat(client, monkeypatch):
     assert cleared.json()["selected_model"] is None
 
 
+def test_stream_auto_selects_a_working_fallback_after_high_demand(client, monkeypatch):
+    import json
+    from types import SimpleNamespace
+
+    from app.ai.provider import AIProviderError, GeminiProvider, InstalledModel
+    from app.api.schemas import GeminiStatusOut
+
+    available_models = [
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-2.0-flash",
+    ]
+
+    class FakeModel:
+        def __init__(self, selection):
+            self.name = selection or "ollama (no model selected)"
+            self.model = selection.removeprefix("gemini:") if selection and selection.startswith("gemini:") else selection or ""
+
+        async def list_models(self):
+            return [InstalledModel(self.model, 0, None, None)] if self.model else []
+
+        async def stream(self, _history):
+            if self.model == "gemini-2.5-flash":
+                raise AIProviderError(
+                    "Gemini could not generate a reply: This model is currently experiencing high demand. "
+                    "Spikes in demand are usually temporary. Please try again later."
+                )
+            if self.model == "gemini-2.5-flash-lite":
+                raise AIProviderError("Gemini is temporarily unavailable.")
+            yield "Reply from the working fallback."
+
+    def fake_model(selection=None, api_key=None):
+        return FakeModel(selection)
+
+    async def gemini_models(_provider):
+        return [InstalledModel(name, 0, None, None) for name in available_models]
+
+    async def gemini_status():
+        return GeminiStatusOut(configured=True, connected=True, models=available_models)
+
+    async def openai_status():
+        return GeminiStatusOut()
+
+    async def fallback_models(_current_model, _provider_key=None, _provider_name=None):
+        return [
+            FakeModel("gemini:gemini-2.5-flash-lite"),
+            FakeModel("gemini:gemini-2.0-flash"),
+        ], []
+
+    monkeypatch.setattr(
+        "app.ai.provider.get_settings",
+        lambda: SimpleNamespace(gemini_api_key="test-key", ollama_url="http://127.0.0.1:11434"),
+    )
+    monkeypatch.setattr(GeminiProvider, "list_models", gemini_models)
+    monkeypatch.setattr("app.api.router.get_language_model", fake_model)
+    monkeypatch.setattr("app.services.chat.get_language_model", fake_model)
+    monkeypatch.setattr("app.api.router._gemini_status", gemini_status)
+    monkeypatch.setattr("app.api.router._openai_status", openai_status)
+    monkeypatch.setattr("app.api.router.get_model_fallback_candidates", fallback_models)
+
+    selected = client.put("/api/v1/ai/model", json={"model": "gemini:gemini-2.5-flash"})
+    assert selected.status_code == 200
+
+    streamed = client.post("/api/v1/commands/stream", json={"text": "Please answer once"})
+    assert streamed.status_code == 200
+    events = [
+        json.loads(line.removeprefix("data:").strip())
+        for line in streamed.text.splitlines()
+        if line.startswith("data:")
+    ]
+    assert any(event.get("type") == "model_fallback" and event.get("selected") is True for event in events)
+    assert any(
+        event.get("type") == "done"
+        and event["assistant_message"]["content"] == "Reply from the working fallback."
+        for event in events
+    )
+    assert client.get("/api/v1/ai/status").json()["selected_model"] == "gemini:gemini-2.0-flash"
+
+    conversation_id = next(event["conversation_id"] for event in events if event.get("type") == "meta")
+    detail = client.get(f"/api/v1/conversations/{conversation_id}")
+    assert [message["role"] for message in detail.json()["messages"]] == ["user", "assistant"]
+
+
 def test_openai_model_selection_and_chat(client, monkeypatch):
     from types import SimpleNamespace
 

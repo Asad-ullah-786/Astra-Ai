@@ -1,3 +1,4 @@
+import asyncio
 from uuid import uuid4
 
 from sqlalchemy import delete, select
@@ -17,12 +18,143 @@ from app.database.models import ChatMessage, Conversation
 from app.services.activity import record_activity
 from app.services.memory import memory_context
 
+FREE_GEMINI_MODEL_PREFIXES = (
+    "gemini-2.0-flash",
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-pro",
+    "gemini-3-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.6-flash",
+    "gemini-3.8-flash",
+    "gemini-4-hydrogen",
+    "gemini-flash-latest",
+    "gemini-flash-lite-latest",
+    "gemma-4",
+)
+PREFERRED_FREE_GEMINI_FALLBACKS = (
+    "gemini-2.5-flash-lite",
+    "gemini-2.0-flash",
+    "gemini-2.5-flash",
+)
+PREFERRED_FREE_OLLAMA_FALLBACKS = (
+    "qwen2.5:3b",
+    "qwen2.5:1.5b",
+    "gemma3:270m-it-qat",
+)
+RETRYABLE_MODEL_ERROR_MARKERS = (
+    "high demand",
+    "spikes in demand",
+    "temporar",
+    "try again later",
+    "overloaded",
+    "rate limit",
+    "http 429",
+    "http 503",
+    "service unavailable",
+    "connection failed while generating",
+    "unavailable for generation",
+)
+
 
 def _title_from(text: str) -> str:
     compact = " ".join(text.split())
     if len(compact) <= 80:
         return compact
     return compact[:77] + "..."
+
+
+def is_retryable_model_error(error: AIProviderError) -> bool:
+    message = str(error).casefold()
+    return any(marker in message for marker in RETRYABLE_MODEL_ERROR_MARKERS)
+
+
+def _is_free_gemini_model(model_name: str) -> bool:
+    normalized = model_name.casefold()
+    return any(
+        normalized == prefix or normalized.startswith(f"{prefix}-")
+        for prefix in FREE_GEMINI_MODEL_PREFIXES
+    )
+
+
+async def get_model_fallback_candidates(
+    current_model: LanguageModel,
+    provider_key: str | None = None,
+    provider_name: str | None = None,
+) -> tuple[list[LanguageModel], list[str]]:
+    if provider_key and provider_name != "gemini":
+        return [], []
+
+    candidates: list[LanguageModel] = []
+    lookup_errors: list[str] = []
+
+    async def add_gemini_candidates() -> None:
+        if provider_key and provider_name == "gemini":
+            gemini = GeminiProvider(api_key=provider_key)
+        elif isinstance(current_model, GeminiProvider):
+            gemini = GeminiProvider(api_key=current_model.api_key)
+        else:
+            gemini = GeminiProvider()
+        try:
+            models = await gemini.list_models()
+        except AIProviderError as exc:
+            lookup_errors.append(str(exc))
+            return
+        except TimeoutError:
+            lookup_errors.append("Gemini did not respond while checking fallback models.")
+            return
+
+        free_models = {
+            item.name
+            for item in models
+            if _is_free_gemini_model(item.name)
+            and not (isinstance(current_model, GeminiProvider) and item.name == current_model.model)
+        }
+        ordered_models = [
+            name for name in PREFERRED_FREE_GEMINI_FALLBACKS if name in free_models
+        ]
+        ordered_models.extend(sorted(free_models.difference(ordered_models)))
+        candidates.extend(
+            GeminiProvider(name, gemini.api_key)
+            for name in ordered_models
+        )
+
+    async def add_ollama_candidates() -> None:
+        source = current_model if isinstance(current_model, OllamaProvider) else None
+        try:
+            ollama = source or get_language_model()
+            if not isinstance(ollama, OllamaProvider):
+                return
+            models = await asyncio.wait_for(ollama.list_models(), timeout=8.5)
+        except AIProviderError as exc:
+            lookup_errors.append(str(exc))
+            return
+        except TimeoutError:
+            lookup_errors.append("Ollama did not respond while checking fallback models.")
+            return
+
+        installed_models = {
+            item.name
+            for item in models
+            if not (isinstance(current_model, OllamaProvider) and item.name == current_model.model)
+        }
+        ordered_models = [
+            name for name in PREFERRED_FREE_OLLAMA_FALLBACKS if name in installed_models
+        ]
+        ordered_models.extend(sorted(installed_models.difference(ordered_models)))
+        candidates.extend(OllamaProvider(name) for name in ordered_models)
+
+    if isinstance(current_model, OllamaProvider):
+        if not provider_key:
+            await add_ollama_candidates()
+            await add_gemini_candidates()
+    else:
+        await add_gemini_candidates()
+        if not provider_key:
+            await add_ollama_candidates()
+
+    return candidates, lookup_errors
 
 
 def language_instruction(response_language: str | None) -> str:

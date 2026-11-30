@@ -54,7 +54,7 @@ function responseLanguage(): string | undefined {
 
 export function PersonalGuide() {
   const location = useLocation();
-  const { aiStatus, health, localAIStatus, localSelectedModel, settings } = useAstra();
+  const { aiStatus, health, localAIStatus, localSelectedModel, refreshAI, settings } = useAstra();
   const page = getGuidePage(location.pathname);
   const [open, setOpen] = useState(false);
   const [question, setQuestion] = useState("");
@@ -184,6 +184,10 @@ export function PersonalGuide() {
                 : message,
             ),
           );
+        } else if (event.type === "model_fallback" && event.selected) {
+          void refreshAI().catch((refreshError: unknown) => {
+            setError(`ASTRA answered with ${event.model ?? "a fallback model"}, but its model status could not refresh: ${errorText(refreshError)}`);
+          });
         } else if (event.type === "error") {
           throw new Error(event.message ?? "The AI guide could not complete its response.");
         }

@@ -101,9 +101,10 @@ export interface GeminiStatus {
 }
 
 export interface AIStreamEvent {
-  type: "meta" | "token" | "done" | "error";
+  type: "meta" | "token" | "done" | "error" | "model_fallback";
   conversation_id?: string;
   model?: string;
+  selected?: boolean;
   user_message?: ChatMessage;
   assistant_message?: ChatMessage;
   content?: string;

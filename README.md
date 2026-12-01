@@ -119,6 +119,14 @@ npm test
 npm run build
 ```
 
+## Documentation
+
+- [Complete project documentation](docs/DOCUMENTATION.md)
+- [Setup guide](docs/SETUP.md)
+- [API reference](docs/API_REFERENCE.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Implementation roadmap](docs/ROADMAP.md)
+
 ## Architecture
 
 The browser talks only to the local API. Vite proxies `/api` and `/ws` to the backend during development.
